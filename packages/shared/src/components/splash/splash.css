@@ -1,0 +1,103 @@
+/* Moonlight Awakening splash. Only transform/opacity are animated; every delay comes from the shared timeline vars. */
+.kz-splash { --cy: 34.5%; --S: min(38vh, 78vw, 470px); --D: min(46vh, 72vw, 580px);
+  --land-w: max(100vw, 135vh); --land-x: -50%; --shift: 0px; --pg: 1.28;
+  position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: #070522; color: #f1e8ff; contain: strict; transition: opacity .5s ease; }
+.kz-splash.kz-leaving { opacity: 0; pointer-events: none; }
+.kz-splash * { box-sizing: border-box; }
+@media (max-aspect-ratio: 1/1) { .kz-splash { --land-x: -72%; --shift: 220px; --land-w: max(100vw, 118vh); --pg: .85; --cy: 32%; } .kz-sub { letter-spacing: .1em; } }
+.kz-pagoda { transform: translate(843px, 458px) scale(var(--pg)) translate(-843px, -458px); }
+
+@keyframes kz-fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes kz-up { from { opacity: 0; transform: translate3d(0, 14px, 0) } to { opacity: 1; transform: none } }
+.kz-sky, .kz-moonlight, .kz-haze, .kz-stars, .kz-petals { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.kz-sky { background: linear-gradient(180deg, #05031a 0%, #0d0838 40%, #1f1068 72%, #3d1f92 100%); }
+.kz-stars { opacity: 0; animation: kz-fade 1.6s ease-out var(--t-landIn) forwards; }
+@keyframes kz-twinkle { 0%, 100% { opacity: .25 } 50% { opacity: 1 } }
+.kz-star { animation: kz-twinkle 4s ease-in-out infinite; }
+.kz-moonlight { background: radial-gradient(circle at 50% var(--cy), rgba(176,140,255,.55) 0, rgba(120,80,230,.25) 32%, transparent 62%); opacity: 0; animation: kz-fade var(--t-moonlightDur) ease-out var(--t-moonlightIn) forwards; }
+
+/* moon */
+.kz-moon-rise { position: absolute; left: 50%; top: var(--cy); width: var(--D); height: var(--D); margin: calc(var(--D) / -2) 0 0 calc(var(--D) / -2); will-change: transform;
+  opacity: 0; transform: translate3d(0, 60vh, 0); animation: kz-moonrise var(--t-moonRiseDur) cubic-bezier(.22,.65,.2,1) var(--t-moonRise) forwards, kz-fade .5s linear var(--t-moonRise) forwards; }
+@keyframes kz-moonrise { to { transform: translate3d(0, 0, 0) } }
+.kz-moon-glow { position: absolute; inset: -65%; background: radial-gradient(circle, rgba(205,180,255,.6) 0, rgba(150,110,255,.32) 30%, rgba(110,70,220,.1) 50%, transparent 68%); animation: kz-glow-breathe 7s ease-in-out infinite alternate; }
+@keyframes kz-glow-breathe { from { opacity: .85; transform: scale(.97) } to { opacity: 1; transform: scale(1.03) } }
+.kz-moon-out { position: absolute; inset: 0; animation: kz-moon-out var(--t-moonOutDur) ease-in var(--t-moonOut) forwards; }
+@keyframes kz-moon-out { to { opacity: 0; transform: scale(.72) } }
+.kz-moon { width: 100%; height: 100%; display: block; }
+
+/* clouds */
+.kz-cloud { position: absolute; left: -8%; opacity: 0; will-change: transform; animation: kz-fade var(--t-cloudsDur) ease-out var(--t-cloudsIn) forwards; }
+.kz-cloud i { position: absolute; inset: 0; border-radius: 50%; will-change: transform;
+  background: radial-gradient(ellipse 34% 48% at 22% 58%, rgba(112,82,224,.55), transparent 70%), radial-gradient(ellipse 40% 56% at 52% 46%, rgba(132,96,240,.5), transparent 72%), radial-gradient(ellipse 30% 44% at 80% 60%, rgba(98,70,208,.5), transparent 70%); animation: kz-drift 70s linear infinite alternate; }
+.kz-cloud-b { left: 40%; } .kz-cloud-b i { animation-duration: 95s; animation-direction: alternate-reverse; opacity: .8 }
+.kz-cloud-c { opacity: 0; animation-name: kz-fade-lo; } .kz-cloud-c i { animation-duration: 120s; opacity: .7 }
+@keyframes kz-fade-lo { from { opacity: 0 } to { opacity: .65 } }
+@keyframes kz-drift { from { transform: translate3d(-6%, 0, 0) } to { transform: translate3d(22%, 0, 0) } }
+
+/* landscape: bottom-anchored, wider-than-screen in portrait so the pagoda stays in frame */
+.kz-land { position: absolute; bottom: 0; left: 50%; width: var(--land-w); height: auto; aspect-ratio: 1000/560; transform: translate3d(var(--land-x), 0, 0); opacity: 0; animation: kz-fade var(--t-landDur) ease-out var(--t-landIn) forwards; }
+.kz-shift { transform: translateX(var(--shift)); }
+.kz-rim { opacity: 0; animation: kz-fade 2.4s ease-out var(--t-moonlightIn) forwards; }
+.kz-glints { opacity: 0; animation: kz-fade var(--t-glintsDur) ease-out var(--t-glintsIn) forwards, kz-glints-dim 1.2s ease-in var(--t-moonOut) forwards; }
+@keyframes kz-glints-dim { from { opacity: 1 } to { opacity: .28 } }
+.kz-glint { transform-box: fill-box; transform-origin: center; animation: kz-glint 2.6s ease-in-out infinite; }
+@keyframes kz-glint { 0%, 100% { opacity: .15; transform: scaleX(.8) } 50% { opacity: .85; transform: scaleX(1.12) } }
+.kz-lamp, .kz-window { opacity: 0; }
+.kz-lamp { animation: kz-lamp-on .9s ease-out forwards; } .kz-window { animation: kz-lamp-on 1.2s ease-out forwards; }
+@keyframes kz-lamp-on { to { opacity: 1 } }
+.kz-haze { background: linear-gradient(180deg, transparent 55%, rgba(120,84,230,.16) 76%, transparent 90%); }
+
+/* sakura branches */
+.kz-branch { position: absolute; top: 0; pointer-events: none; opacity: 0; transform-origin: 0 0; will-change: transform; animation: kz-branch-in var(--t-branchDur) cubic-bezier(.2,.7,.2,1) var(--t-branchIn) forwards, kz-sway 8s ease-in-out calc(var(--t-branchIn) + 1.6s) infinite alternate; }
+.kz-branch-l { left: 0; width: min(62vw, 60vh, 760px); }
+.kz-branch-r { right: 0; width: min(36vw, 34vh, 430px); transform: scaleX(-1); transform-origin: 50% 0; animation-delay: calc(var(--t-branchIn) + .5s), calc(var(--t-branchIn) + 2s); opacity: 0; }
+@keyframes kz-branch-in { from { opacity: 0; translate: -6% -6% } to { opacity: 1; translate: 0 0 } }
+@keyframes kz-sway { from { rotate: -.8deg } to { rotate: .9deg } }
+.kz-branch-r { animation-name: kz-branch-in-r, kz-sway-r; }
+@keyframes kz-branch-in-r { from { opacity: 0; translate: 6% -6% } to { opacity: .9; translate: 0 0 } }
+@keyframes kz-sway-r { from { rotate: .8deg } to { rotate: -.9deg } }
+
+/* emblem + text */
+.kz-emblem-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.kz-emblem { position: absolute; left: 50%; top: var(--cy); width: var(--S); height: var(--S); margin: calc(var(--S) / -2) 0 0 calc(var(--S) / -2); }
+.kz-logo { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transform: scale(.86); will-change: transform, opacity; user-select: none;
+  animation: kz-logo-in var(--t-logoDur) cubic-bezier(.2,.8,.2,1) var(--t-logoIn) forwards, kz-logo-float 6s ease-in-out calc(var(--t-logoIn) + 1.2s) infinite alternate; }
+@keyframes kz-logo-in { to { opacity: 1; transform: scale(1) } }
+@keyframes kz-logo-float { from { translate: 0 -.6% } to { translate: 0 .8% } }
+.kz-halo { position: absolute; inset: -38%; border-radius: 50%; background: radial-gradient(circle, rgba(186,150,255,.5) 0, rgba(140,96,250,.2) 38%, transparent 66%); opacity: 0; animation: kz-halo-in 1.2s ease-out var(--t-logoIn) forwards, kz-pulse 4.2s ease-in-out calc(var(--t-logoIn) + 1.2s) infinite; }
+@keyframes kz-halo-in { to { opacity: .8 } }
+@keyframes kz-pulse { 0%, 100% { opacity: .55; transform: scale(.96) } 50% { opacity: 1; transform: scale(1.06) } }
+.kz-bloom { position: absolute; inset: -30%; border-radius: 50%; background: radial-gradient(circle, rgba(255,246,255,.95) 0, rgba(214,186,255,.55) 26%, transparent 60%); opacity: 0; transform: scale(.3); animation: kz-bloom 1.3s ease-out var(--t-bloom) forwards; }
+@keyframes kz-bloom { 0% { opacity: 0; transform: scale(.3) } 30% { opacity: .95 } 100% { opacity: 0; transform: scale(1.5) } }
+.kz-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.kz-ring path { fill: none; stroke: url(#kzs-ringg); stroke-linecap: round; stroke-dasharray: 1 1.001; stroke-dashoffset: 1; opacity: 0; }
+.kz-ring-glow { stroke-width: 12; animation: kz-ring-draw var(--t-ringDur) ease-in-out var(--t-ringIn) forwards, kz-ring-fade 1s ease-out calc(var(--t-ringIn) + var(--t-ringDur)) forwards; --o: .28; }
+.kz-ring-line { stroke-width: 4; animation: kz-ring-draw var(--t-ringDur) ease-in-out var(--t-ringIn) forwards, kz-ring-fade 1s ease-out calc(var(--t-ringIn) + var(--t-ringDur) + .1s) forwards; --o: .95; }
+@keyframes kz-ring-draw { 0% { stroke-dashoffset: 1; opacity: var(--o) } 100% { stroke-dashoffset: 0; opacity: var(--o) } }
+@keyframes kz-ring-fade { to { opacity: 0 } }
+
+.kz-text { position: absolute; top: calc(var(--cy) + var(--S) * .47); left: 0; right: 0; text-align: center; padding: 0 6vw; }
+.kz-word { margin: 0; font: 600 clamp(46px, 10.5vh, 104px)/1.05 "Cormorant Garamond", "Palatino Linotype", Georgia, serif; letter-spacing: .01em; color: #f6eeff; text-shadow: 0 0 28px rgba(167,139,250,.6), 0 2px 18px rgba(20,8,70,.7); }
+.kz-word span { display: inline-block; opacity: 0; animation: kz-up .9s cubic-bezier(.2,.7,.2,1) forwards; }
+.kz-tag { margin: .35em 0 0; font: italic 500 clamp(17px, 3.1vh, 30px)/1.3 "Cormorant Garamond", "Palatino Linotype", Georgia, serif; color: #e2d3ff; opacity: 0; animation: kz-up .9s ease-out var(--t-tag) forwards; text-shadow: 0 1px 12px rgba(20,8,70,.8); }
+.kz-sub { margin: .55em 0 0; font: 500 clamp(12px, 1.9vh, 16px)/1.3 Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(214,198,255,.72); opacity: 0; animation: kz-up .9s ease-out var(--t-sub) forwards; }
+
+/* loader: line • • • line */
+.kz-loader { position: absolute; left: 0; right: 0; bottom: calc(7% + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 12px; opacity: 0; animation: kz-fade .8s ease-out var(--t-loader) forwards; }
+.kz-line { display: block; width: clamp(40px, 12vw, 130px); height: 1px; background: linear-gradient(90deg, transparent, rgba(196,170,255,.8)); transform: scaleX(0); animation: kz-line 1s ease-out calc(var(--t-loader) + .1s) forwards; }
+.kz-line.l { transform-origin: 100% 50%; } .kz-line.r { transform-origin: 0 50%; transform: scaleX(0) scaleY(1); background: linear-gradient(270deg, transparent, rgba(196,170,255,.8)); }
+@keyframes kz-line { to { transform: scaleX(1) } }
+.kz-dot { display: block; width: 7px; height: 7px; border-radius: 50%; background: #efe4ff; box-shadow: 0 0 10px rgba(196,170,255,.7); opacity: .3; animation: kz-dot 1.35s ease-in-out infinite; }
+.kz-dot:nth-of-type(2) { animation-delay: .22s } .kz-dot:nth-of-type(3) { animation-delay: .44s }
+@keyframes kz-dot { 0%, 100% { opacity: .3; transform: scale(.8) } 40% { opacity: 1; transform: scale(1.25) } }
+
+/* reduced motion: no travel, no loops — jump every animation straight to its end state (a still, moonlit final scene) */
+.kz-reduced *, .kz-reduced *::before, .kz-reduced *::after { animation-duration: .001ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; animation-fill-mode: forwards !important; }
+.kz-reduced .kz-petals { display: none; }
+.kz-reduced .kz-moon-out, .kz-reduced .kz-bloom, .kz-reduced .kz-ring path { opacity: 0 !important; }
+.kz-reduced .kz-dot { opacity: .85; }
+.kz-reduced .kz-moon-rise { transform: none; }
+.kz-reduced .kz-word span, .kz-reduced .kz-tag, .kz-reduced .kz-sub { transform: none; }
+.kz-reduced .kz-line { transform: scaleX(1); }
+@media (prefers-reduced-motion: reduce) { .kz-splash { transition-duration: .2s; } }

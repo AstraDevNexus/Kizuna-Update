@@ -1,0 +1,26 @@
+{
+  "name": "@kizuna/android",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "sync": "npm run build -w @kizuna/web && cap sync android",
+    "open": "cap open android",
+    "apk": "npm run sync && cd android && gradlew assembleDebug",
+    "apk:unix": "npm run sync && cd android && ./gradlew assembleDebug",
+    "release": "npm run sync && cd android && gradlew assembleRelease",
+    "release:unix": "npm run sync && cd android && ./gradlew assembleRelease",
+    "bundle": "npm run sync && cd android && gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor/share": "^8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3"
+  }
+}

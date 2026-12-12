@@ -1,0 +1,88 @@
+# Builds the Windows installer and the signed Android APK and publishes both on ONE GitHub Release.
+# Trigger:  git tag v1.0.1 && git push origin v1.0.1      (the tag must equal the version in the code: npm run version -- 1.0.1)
+# The web app is not built here: Netlify redeploys it automatically when you push to main.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Tag must match the app version
+        run: |
+          node scripts/set-version.mjs --check
+          V=$(node -e "console.log(require('./package.json').version)")
+          [ "v$V" = "${GITHUB_REF_NAME}" ] || { echo "Tag ${GITHUB_REF_NAME} does not match app version $V. Run: npm run version -- <new version>"; exit 1; }
+
+  windows:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - name: Write build settings (VITE_* values from the ENV_LOCAL secret)
+        shell: bash
+        run: printf '%s' "$ENV_LOCAL" > apps/web/.env.local
+        env: { ENV_LOCAL: "${{ secrets.ENV_LOCAL }}" }
+      - run: npm run desktop:build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+
+  android:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Write build settings and signing key
+        run: |
+          printf '%s' "$ENV_LOCAL" > apps/web/.env.local
+          echo "$KEYSTORE_B64" | base64 -d > apps/android/android/kizuna-release.jks
+          cat > apps/android/android/keystore.properties <<EOP
+          storeFile=kizuna-release.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOP
+        env:
+          ENV_LOCAL: ${{ secrets.ENV_LOCAL }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - run: npm run release:unix -w @kizuna/android
+      - run: cp apps/android/android/app/build/outputs/apk/release/app-release.apk "Kizuna-${GITHUB_REF_NAME#v}.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: "Kizuna-*.apk", if-no-files-found: error }
+
+  publish:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Checksums
+        run: cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Create the release
+        # Default: this repository. If your code repo is private, set the variable RELEASES_REPO (a public repo) and the secret RELEASES_TOKEN.
+        run: gh release create "$GITHUB_REF_NAME" out/* --repo "${RELEASES_REPO:-$GITHUB_REPOSITORY}" --title "Kizuna ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN || secrets.GITHUB_TOKEN }}
+          RELEASES_REPO: ${{ vars.RELEASES_REPO }}

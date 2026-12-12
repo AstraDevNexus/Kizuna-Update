@@ -1,0 +1,31 @@
+{
+  "name": "kizuna",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "apps/web",
+    "apps/desktop",
+    "apps/android",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @kizuna/web",
+    "build": "npm run build -w @kizuna/web",
+    "typecheck": "npm run typecheck -w @kizuna/web && npm run typecheck -w @kizuna/shared",
+    "preview": "npm run preview -w @kizuna/web",
+    "desktop:dev": "npm run dev -w @kizuna/desktop",
+    "desktop:build": "npm run build -w @kizuna/desktop",
+    "test:rules": "firebase emulators:exec --only firestore --project kizuna-rules --config firebase/firebase.json \"node --test --test-concurrency=1 firebase/tests/\"",
+    "firebase:emulators": "firebase emulators:start --config firebase/firebase.json --project demo-kizuna",
+    "android:sync": "npm run sync -w @kizuna/android",
+    "android:open": "npm run open -w @kizuna/android",
+    "android:apk": "npm run apk -w @kizuna/android",
+    "android:release": "npm run release -w @kizuna/android",
+    "version": "node scripts/set-version.mjs",
+    "preflight": "node scripts/preflight.mjs"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase-tools": "^15.37.0"
+  }
+}

@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Themes: RGB triples so Tailwind alpha modifiers work */
+:root, [data-theme="midnight"] {
+  --night-950: 12 10 36; --night-900: 20 16 52; --night-800: 30 24 74; --night-700: 44 36 102;
+  --lav-200: 221 211 255; --lav-300: 196 181 253; --lav-400: 167 139 250; --lav-500: 139 92 246; --lav-600: 124 77 232;
+  --ink: 244 241 255; --ink-soft: 200 192 232; --ink-mute: 148 140 190;
+  --ok: 74 222 128; --warn: 251 191 36; --busy: 248 113 113;
+  color-scheme: dark;
+}
+[data-theme="violet"] {
+  --night-950: 22 8 40; --night-900: 33 12 58; --night-800: 48 18 84; --night-700: 68 28 112;
+  --lav-200: 240 214 255; --lav-300: 226 183 255; --lav-400: 205 140 250; --lav-500: 178 96 240; --lav-600: 156 70 220;
+  --ink: 250 242 255; --ink-soft: 218 196 236; --ink-mute: 168 140 196;
+}
+[data-theme="day"] {
+  --night-950: 250 246 255; --night-900: 243 236 253; --night-800: 232 222 249; --night-700: 217 203 243;
+  --lav-200: 76 40 150; --lav-300: 98 58 182; --lav-400: 112 70 210; --lav-500: 124 77 232; --lav-600: 106 58 208;
+  --ink: 32 20 64; --ink-soft: 70 52 112; --ink-mute: 112 96 150;
+  --ok: 22 163 74; --warn: 202 138 4; --busy: 220 38 38;
+  color-scheme: light;
+}
+
+html, body, #root { height: 100%; }
+html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+body { @apply bg-night-950 text-ink font-sans antialiased; overscroll-behavior: none; }
+:focus-visible { outline: 2px solid rgb(var(--lav-300)); outline-offset: 2px; border-radius: 0.75rem; }
+
+@layer components {
+  .glass { @apply bg-night-900/70 backdrop-blur-xl border border-lav-400/15; }
+  .glass-soft { @apply bg-night-800/50 border border-lav-400/10; }
+  .btn-icon { @apply grid place-items-center h-11 w-11 rounded-full lg:h-10 lg:w-10 text-lav-300 hover:bg-lav-500/15 transition-colors; }
+  .scroll-y { @apply overflow-y-auto overscroll-contain; scrollbar-width: thin; scrollbar-color: rgb(var(--lav-500) / .35) transparent; }
+}
+
+@keyframes petal-fall {
+  0% { transform: translate3d(0,-10vh,0) rotate(0deg); opacity: 0; }
+  10% { opacity: .7; } 90% { opacity: .5; }
+  100% { transform: translate3d(-12vw,110vh,0) rotate(540deg); opacity: 0; }
+}
+.petal { position: absolute; top: 0; width: 10px; height: 8px; border-radius: 80% 0 80% 0; background: rgb(var(--lav-300) / .55); animation: petal-fall linear infinite; }
+@media (prefers-reduced-motion: reduce) { .petal { display: none; } * { scroll-behavior: auto !important; } }
+@keyframes flash { 0%, 60% { background: rgb(var(--lav-400) / .28); } 100% { background: transparent; } }
+.flash { animation: flash 1.6s ease-out; }
+.safe-top { padding-top: env(safe-area-inset-top); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }

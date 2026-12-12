@@ -1,0 +1,36 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "config": { ".read": false, ".write": false },
+    "allow": {
+      ".read": false,
+      "$emailKey": {
+        ".read": false,
+        ".write": "auth != null && auth.token.email_verified === true && auth.uid === root.child('config/ownerUid').val()",
+        ".validate": "newData.isBoolean()"
+      }
+    },
+    "presence": {
+      ".read": "auth != null && auth.token.email_verified === true && root.child('allow/' + auth.token.email.toLowerCase().replace('.', ',')).exists()",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && auth.token.email_verified === true && root.child('allow/' + auth.token.email.toLowerCase().replace('.', ',')).exists()",
+        ".validate": "newData.hasChildren(['state', 'lastChanged'])",
+        "state": { ".validate": "newData.isString() && newData.val().matches(/^(online|offline)$/)" },
+        "status": { ".validate": "newData.isString() && newData.val().matches(/^(available|busy|studying|gaming|away)$/)" },
+        "custom": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "focus": {
+          ".validate": "newData.hasChildren(['mode', 'startedAt'])",
+          "mode": { ".validate": "newData.isString() && newData.val().matches(/^(studying|working|gaming|break)$/)" },
+          "startedAt": { ".validate": "newData.isNumber()" },
+          "until": { ".validate": "newData.isNumber()" },
+          "label": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "$other": { ".validate": false }
+        },
+        "ghost": { ".validate": "newData.isBoolean()" },
+        "lastChanged": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
