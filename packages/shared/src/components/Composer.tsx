@@ -1,22 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { Image as ImageIcon, Paperclip, Send, Smile, X } from "lucide-react";
+import { Clock, Image as ImageIcon, Paperclip, Plus, Send, Smile, Sticker, X } from "lucide-react";
 import { useApp } from "../contexts/AppContext";
 import type { Message } from "../types";
 import { Popover } from "./Popover";
 import { GifPicker } from "./GifPicker";
 import { ScheduleMenu } from "./ScheduleMenu";
-import { Clock } from "lucide-react";
+import { setTyping } from "../services/typing";
 
 const EMOJI = ["😀","😂","🥹","😍","🤝","👍","👌","🙏","🎉","🔥","✨","🌸","🌙","💜","🎮","📚","☕","🍜"];
 
 interface Props { chatId: string; pickRef?: React.MutableRefObject<(() => void) | null>; reply: Message | null; edit: Message | null; onClear(): void }
 
 export function Composer({ chatId, pickRef, reply, edit, onClear }: Props) {
-  const { send, sendFile, edit: editMsg, memberById } = useApp();
+  const { send, sendFile, edit: editMsg, memberById, me, ghost, isLive, chats } = useApp();
+  const encrypted = !!chats.find((c) => c.id === chatId)?.e2ee; // encrypted chats: text and emoji only for now
+  const typingTimer = useRef<number | undefined>(undefined); const lastPing = useRef(0);
   const [text, setText] = useState("");
-  const [emoji, setEmoji] = useState(false);
-  const [gif, setGif] = useState(false);
-  const [sched, setSched] = useState(false);
+  const [panel, setPanel] = useState<null | "menu" | "emoji" | "gif" | "sched">(null);
+  const held = useRef(false); const holdTimer = useRef<number | undefined>(undefined);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const imgIn = useRef<HTMLInputElement>(null);
@@ -26,13 +27,23 @@ export function Composer({ chatId, pickRef, reply, edit, onClear }: Props) {
   useEffect(() => { if (edit) { setText(edit.text); area.current?.focus(); } }, [edit]);
   useEffect(() => { if (reply) area.current?.focus(); }, [reply]);
 
+  // Typing indicator: announce while typing, stop after a pause, on send, when leaving the chat, or in ghost mode.
+  const stopTyping = () => { window.clearTimeout(typingTimer.current); if (lastPing.current) { setTyping(chatId, me.id, false); lastPing.current = 0; } };
+  const typed = (v: string) => {
+    setText(v);
+    if (!isLive || ghost || edit) return;
+    if (!v.trim()) { stopTyping(); return; }
+    const t = Date.now(); if (t - lastPing.current > 2500) { setTyping(chatId, me.id, true); lastPing.current = t; }
+    window.clearTimeout(typingTimer.current); typingTimer.current = window.setTimeout(stopTyping, 4000);
+  };
+  useEffect(() => stopTyping, [chatId]); // eslint-disable-line react-hooks/exhaustive-deps
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "That didn’t go through.");
   const submit = () => {
     const t = text.trim(); if (!t) return;
     setError("");
     // Clear immediately; delivery (or an offline queue) continues in the background and the bubble shows a clock until confirmed.
     if (edit) void editMsg(edit, t).catch(fail); else void send(chatId, t, { replyTo: reply ?? undefined }).catch(fail);
-    setText(""); onClear(); area.current?.focus();
+    stopTyping(); setText(""); onClear(); area.current?.focus();
   };
   const pick = async (f: File | undefined, kind: "image" | "file") => {
     if (!f) return; setError(""); setProgress(0);
@@ -40,6 +51,7 @@ export function Composer({ chatId, pickRef, reply, edit, onClear }: Props) {
   };
   const cancel = () => { setText(""); onClear(); };
   const busy = progress !== null;
+  const typing = text.length > 0 && !edit;
 
   return (
     <div className="relative px-3 pb-3 pt-2 md:px-4 md:pb-4">
@@ -51,28 +63,28 @@ export function Composer({ chatId, pickRef, reply, edit, onClear }: Props) {
           <button className="btn-icon h-7 w-7" aria-label="Cancel" onClick={cancel}><X className="h-4 w-4" /></button>
         </div>
       )}
+      <Popover open={panel !== null} onClose={() => setPanel(null)} className={`bottom-full left-3 mb-2 max-w-[calc(100vw-1.5rem)] md:left-4 ${panel === "sched" || panel === "gif" ? "right-3 md:right-auto md:w-auto" : ""}`}>
+        {panel === "menu" && (
+          <div className="grid w-56 grid-cols-2 gap-1">
+            {([["Photo", ImageIcon, () => { setPanel(null); imgIn.current?.click(); }], ["File", Paperclip, () => { setPanel(null); fileIn.current?.click(); }], ["GIF", Sticker, () => setPanel("gif")], ["Emoji", Smile, () => setPanel("emoji")], ["Schedule", Clock, () => setPanel("sched")]] as const).filter(([label]) => !encrypted || label === "Emoji" || label === "Photo" || label === "File").map(([label, Icon, run]) => (
+              <button key={label} onClick={run} className="flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 text-xs text-ink-soft hover:bg-lav-500/15"><Icon className="h-5 w-5 text-lav-300" />{label}</button>
+            ))}
+          </div>)}
+        {panel === "emoji" && <div className="grid w-64 max-w-full grid-cols-6 gap-0.5">{EMOJI.map((e) => <button key={e} className="rounded-lg p-1.5 text-xl hover:bg-lav-500/20" onClick={() => { typed(text + e); setPanel(null); area.current?.focus(); }}>{e}</button>)}</div>}
+        {panel === "gif" && <div className="p-1.5"><GifPicker chatId={chatId} onSent={() => setPanel(null)} /></div>}
+        {panel === "sched" && <div className="p-1.5"><ScheduleMenu chatId={chatId} text={text} onScheduled={() => { setText(""); setPanel(null); }} /></div>}
+      </Popover>
       <div className="glass flex items-end gap-1 rounded-[1.75rem] p-1.5">
-        <div className="relative">
-          <button className="btn-icon" aria-label="Emoji" aria-haspopup="menu" onClick={() => setEmoji((o) => !o)}><Smile className="h-5 w-5" /></button>
-          <Popover open={emoji} onClose={() => setEmoji(false)} className="bottom-full left-0 mb-2 grid w-64 grid-cols-6 gap-0.5">
-            {EMOJI.map((e) => <button key={e} className="rounded-lg p-1.5 text-xl hover:bg-lav-500/20" onClick={() => { setText((t) => t + e); setEmoji(false); area.current?.focus(); }}>{e}</button>)}
-          </Popover>
-        </div>
-        <div className="relative">
-          <button className="btn-icon text-xs font-bold" aria-label="GIFs" aria-haspopup="menu" disabled={busy || !!edit} onClick={() => setGif((o) => !o)}>GIF</button>
-          <Popover open={gif} onClose={() => setGif(false)} className="bottom-full left-0 mb-2 p-3"><GifPicker chatId={chatId} onSent={() => setGif(false)} /></Popover>
-        </div>
-        <textarea ref={area} value={text} rows={1} maxLength={4000} onChange={(e) => setText(e.target.value)} aria-label="Type a message" placeholder="Type a message…"
+        {/* On phones the + folds away once you start typing so the text box gets the whole row (hold Send to schedule). */}
+        <button className={`btn-icon shrink-0 ${typing && !panel ? "max-md:hidden" : ""}`} aria-label="Add attachment, GIF, emoji or schedule" aria-haspopup="menu" aria-expanded={panel !== null} disabled={busy || !!edit} onClick={() => setPanel((p) => (p ? null : "menu"))}><Plus className={`h-5 w-5 transition-transform ${panel ? "rotate-45" : ""}`} /></button>
+        <textarea ref={area} value={text} rows={1} maxLength={4000} onChange={(e) => typed(e.target.value)} onBlur={stopTyping} aria-label="Type a message" placeholder="Message"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } else if (e.key === "Escape" && (reply || edit)) cancel(); }}
-          className="max-h-32 min-h-10 flex-1 resize-none bg-transparent px-2 py-2.5 text-[15px] outline-none placeholder:text-ink-mute" />
-        <button className="btn-icon" aria-label="Send image" disabled={busy || !!edit} onClick={() => imgIn.current?.click()}><ImageIcon className="h-5 w-5" /></button>
-        <button className="btn-icon" aria-label="Attach file" disabled={busy || !!edit} onClick={() => fileIn.current?.click()}><Paperclip className="h-5 w-5" /></button>
-        <div className="relative">
-          <button className="btn-icon" aria-label="Schedule message" aria-haspopup="menu" disabled={busy || !!edit} onClick={() => setSched((o) => !o)}><Clock className="h-5 w-5" /></button>
-          <Popover open={sched} onClose={() => setSched(false)} className="bottom-full right-0 mb-2 p-3"><ScheduleMenu chatId={chatId} text={text} onScheduled={() => { setText(""); setSched(false); }} /></Popover>
-        </div>
-        <button onClick={submit} disabled={!text.trim()} aria-label={edit ? "Save edit" : "Send message"}
-          className="grid h-10 w-10 place-items-center rounded-full bg-lav-500 text-white transition-opacity disabled:opacity-40"><Send className="h-5 w-5" /></button>
+          className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-[15px] outline-none placeholder:text-ink-mute" />
+        <button onClick={() => { if (held.current) { held.current = false; return; } submit(); }} disabled={!text.trim()} aria-label={edit ? "Save edit" : "Send message"}
+          title={edit || encrypted ? undefined : "Hold to schedule"} onContextMenu={(e) => e.preventDefault()}
+          onPointerDown={() => { if (edit || !text.trim()) return; held.current = false; if (encrypted) return; holdTimer.current = window.setTimeout(() => { held.current = true; setPanel("sched"); }, 500); }}
+          onPointerUp={() => window.clearTimeout(holdTimer.current)} onPointerLeave={() => window.clearTimeout(holdTimer.current)} onPointerCancel={() => window.clearTimeout(holdTimer.current)}
+          className="select-none touch-manipulation grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lav-500 text-white transition-opacity disabled:opacity-40"><Send className="h-5 w-5" /></button>
         <input ref={imgIn} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={(e) => { void pick(e.target.files?.[0], "image"); e.target.value = ""; }} />
         <input ref={fileIn} type="file" hidden onChange={(e) => { void pick(e.target.files?.[0], "file"); e.target.value = ""; }} />
       </div>

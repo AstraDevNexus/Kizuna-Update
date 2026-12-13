@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Chat, Focus, FocusMode, Member, Message, PresenceStatus, ReplyRef, ThemeName } from "../types";
 import { ME, demoChats, demoMembers, demoMessages } from "../data/demo";
+import { encryptFile } from "../crypto/files";
 import * as chatSvc from "../services/chat";
 import { isPresenceConfigured } from "../services/firebase";
 import { getPlatform } from "../services/platform";
+import { DEFAULT_PREFS, loadPrefs, refreshPush, savePrefs, thisDeviceToken, type NotifPrefs } from "../services/push";
 import { startPresence, watchPresence, type PresenceEntry } from "../services/presence";
 import { compressImage, uploadToCloudinary, validateFile } from "../services/uploads";
 import { removeMember as removeMemberSvc, setMemberRole as setMemberRoleSvc } from "../services/members";
@@ -25,6 +27,8 @@ interface AppState {
   startFocus(mode: FocusMode, o?: { label?: string; minutes?: number }): void;
   endFocus(): void;
   notifyPreview: PreviewMode; setNotifyPreview(p: PreviewMode): void;
+  /** the person's notification choices (also read by the push sender) */
+  prefs: NotifPrefs; updatePrefs(p: Partial<NotifPrefs>): Promise<void>; isMuted(chatId: string): boolean; toggleMute(chatId: string): Promise<void>;
   error: string; clearError(): void;
   send(chatId: string, text: string, o?: { replyTo?: Message }): Promise<void>;
   sendFile(chatId: string, file: File, kind: "image" | "file", onProgress?: (pct: number) => void): Promise<void>;
@@ -74,7 +78,8 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
   const [myStatus, setMyStatusP] = usePersisted<PresenceStatus>("kizuna.status", "available");
   const [customStatus, setCustomStatus] = usePersisted<string>("kizuna.custom", "");
   const [ghost, setGhost] = usePersisted<boolean>("kizuna.ghost", false);
-  const [notifyPreview, setNotifyPreview] = usePersisted<PreviewMode>("kizuna.preview", "hidden");
+  const [notifyPreview, setNotifyPreviewLocal] = usePersisted<PreviewMode>("kizuna.preview", "hidden");
+  const [prefs, setPrefs] = useState<NotifPrefs>(DEFAULT_PREFS);
   const [focus, setFocusP] = usePersisted<Focus | null>("kizuna.focus", null);
   const [pins, setPins] = usePersisted<string[]>("kizuna.pins", []);
   const [error, setError] = useState("");
@@ -131,7 +136,7 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
   useEffect(() => {
     setLiveMsgs([]);
     if (!live || !active) return;
-    return chatSvc.watchAll(active, setLiveMsgs, () => setError("Couldn't load messages. Check your connection."));
+    return chatSvc.watchAll(active, setLiveMsgs, () => setError("Couldn't load messages. Check your connection."), meId);
   }, [live, active]);
 
   // Expired, un-saved messages vanish from view immediately; the sweep below removes them from the database.
@@ -163,6 +168,21 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
   useEffect(() => { presenceCtl.current?.refresh(); }, [myStatus, customStatus, ghost, focus]);
 
   useEffect(() => { if (live) void getPlatform().prepareNotifications?.(); }, [live]);
+  // Notification choices live in Firestore so the push sender honours them on every device.
+  useEffect(() => {
+    if (!live) return; let dead = false;
+    void loadPrefs(meId).then((p) => { if (!dead) { setPrefs(p); setNotifyPreviewLocal(p.preview); } }).catch(() => {});
+    void refreshPush(meId);
+    return () => { dead = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, meId]);
+  const updatePrefs = useCallback(async (patch: Partial<NotifPrefs>) => {
+    const next = { ...prefs, ...patch }; setPrefs(next); if (patch.preview) setNotifyPreviewLocal(patch.preview);
+    if (live) await savePrefs(meId, next);
+  }, [prefs, live, meId, setNotifyPreviewLocal]);
+  const setNotifyPreview = useCallback((p: PreviewMode) => { void updatePrefs({ preview: p }).catch(() => {}); }, [updatePrefs]);
+  const isMuted = useCallback((chatId: string) => prefs.muted[chatId] === true, [prefs.muted]);
+  const toggleMute = useCallback((chatId: string) => updatePrefs({ muted: { ...prefs.muted, [chatId]: !(prefs.muted[chatId] === true) } }), [prefs.muted, updatePrefs]);
 
   // ---- native notifications for new messages (privacy-friendly previews) ----
   useEffect(() => {
@@ -173,10 +193,12 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
       if (lm.at <= Math.max(prev, startedAt.current)) { seenAt.current[c.id] = Math.max(prev, lm.at); continue; }
       seenAt.current[c.id] = lm.at;
       if (lm.senderId === meId || (!document.hidden && activeRef.current === c.id)) continue;
+      // Respect the person's choices, and don't double up when this device already receives remote push.
+      if (!prefs.enabled || prefs.muted[c.id] === true || (c.kind === "group" || c.legacyAll ? !prefs.groups : !prefs.messages) || thisDeviceToken()) continue;
       const who = members.find((m) => m.id === lm.senderId)?.name ?? "Someone";
       getPlatform().notify?.("Kizuna", notifyPreview === "full" ? `${who}: ${lm.text}` : notifyPreview === "sender" ? `${who} sent a message` : "New message", { path: `/chats/${c.id}` });
     }
-  }, [live, liveChats, meId, members, notifyPreview]);
+  }, [live, liveChats, meId, members, notifyPreview, prefs]);
 
   // ---- actions ----
   const othersOf = (chat: Chat) => chat.memberIds.filter((id) => id !== meId);
@@ -188,16 +210,26 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
     const expiresAfter = chat.disappearAfter || undefined;
     if (!live) { setDemoMsgs((ms) => [...ms, { id: crypto.randomUUID(), chatId, senderId: meId, text: clean, at: Date.now(), replyTo, expiresAt: expiresAfter ? Date.now() + expiresAfter * 1000 : undefined }]); return; }
     await pendingCreate.current.get(chatId);
-    await chatSvc.sendMessage(chatId, meId, othersOf(chat), clean, { replyTo, expiresAfter });
+    const r = await chatSvc.sendMessage(chatId, meId, othersOf(chat), clean, { replyTo, expiresAfter, ...(chat.e2ee ? { encryptFor: { id: chat.id, memberIds: chat.memberIds } } : {}) });
+    if (r?.skipped) setError(`Sent. ${r.skipped} device${r.skipped === 1 ? "" : "s"} in this chat aren’t verified, so ${r.skipped === 1 ? "it" : "they"} can’t read it. Verify in Settings → Encryption & devices.`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, meId, members]);
 
   const sendFile = useCallback<AppState["sendFile"]>(async (chatId, file, kind, onProgress) => {
     validateFile(file, kind);
     const chat = chatsRef.current.find((c) => c.id === chatId); if (!chat) return;
+
     const expiresAfter = chat.disappearAfter || undefined;
     if (!live) { setDemoMsgs((ms) => [...ms, { id: crypto.randomUUID(), chatId, senderId: meId, text: "", at: Date.now(), attachment: { kind, name: file.name, url: URL.createObjectURL(file), size: file.size }, expiresAt: expiresAfter ? Date.now() + expiresAfter * 1000 : undefined }]); return; }
     const body = kind === "image" ? await compressImage(file) : file;
+    if (chat.e2ee) {
+      // Encrypt on this device first; storage only ever receives random-looking bytes. The key travels inside the encrypted message.
+      const enc = await encryptFile(new Uint8Array(await body.arrayBuffer()));
+      const up = await uploadToCloudinary(new Blob([enc.data as BlobPart], { type: "application/octet-stream" }), "encrypted.bin", onProgress);
+      await pendingCreate.current.get(chatId);
+      await chatSvc.sendMessage(chatId, meId, othersOf(chat), "", { attachment: { kind, name: file.name, url: up.url, size: file.size, mime: file.type, key: enc.key }, expiresAfter, encryptFor: { id: chat.id, memberIds: chat.memberIds } });
+      return;
+    }
     const up = await uploadToCloudinary(body, file.name, onProgress);
     await pendingCreate.current.get(chatId);
     await chatSvc.sendMessage(chatId, meId, othersOf(chat), "", { attachment: { kind, name: file.name, url: up.url, size: up.bytes, mime: file.type }, expiresAfter });
@@ -206,6 +238,7 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
 
   const sendGif = useCallback<AppState["sendGif"]>(async (chatId, g) => {
     const chat = chatsRef.current.find((c) => c.id === chatId); if (!chat) return;
+    if (chat.e2ee) throw new Error("GIFs aren’t available in encrypted chats yet.");
     const expiresAfter = chat.disappearAfter || undefined;
     if (!live) { setDemoMsgs((ms) => [...ms, { id: crypto.randomUUID(), chatId, senderId: meId, text: "", at: Date.now(), attachment: { kind: "image", name: g.name, url: g.url, size: g.size, mime: "image/gif" }, expiresAt: expiresAfter ? Date.now() + expiresAfter * 1000 : undefined }]); return; }
     await pendingCreate.current.get(chatId);
@@ -216,7 +249,9 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
   const edit = useCallback<AppState["edit"]>(async (m, text) => {
     const t = text.trim(); if (!t || m.senderId !== meId) return;
     if (!live) { setDemoMsgs((ms) => ms.map((x) => (x.id === m.id ? { ...x, text: t, edited: true } : x))); return; }
-    const chat = chatsRef.current.find((c) => c.id === m.chatId); if (chat) await chatSvc.editMessage(chat, m.id, t);
+    const chat = chatsRef.current.find((c) => c.id === m.chatId);
+    if (chat && (chat.e2ee || m.encrypted)) { await chatSvc.sendEncEvent(chat, meId, { t: "edit", target: m.id, text: t }); return; }
+    if (chat) await chatSvc.editMessage(chat, m.id, t);
   }, [live, meId]);
 
   const remove = useCallback<AppState["remove"]>(async (m) => {
@@ -238,6 +273,7 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
       }));
       return;
     }
+    if (m.encrypted) { const chat = chatsRef.current.find((c) => c.id === m.chatId); if (chat) await chatSvc.sendEncEvent(chat, meId, { t: "react", target: m.id, emoji: next }); return; }
     await chatSvc.reactTo(m.chatId, m.id, meId, next);
   }, [live, meId]);
 
@@ -365,11 +401,11 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
 
   const value = useMemo<AppState>(() => ({
     isLive: !!live, me: members.find((m) => m.id === meId) ?? members[0], members, chats, messages, theme, setTheme, setMyStatus,
-    customStatus, setCustomStatus, ghost, setGhost, presenceOk, notifyPreview, setNotifyPreview, focus, startFocus, endFocus,
+    customStatus, setCustomStatus, ghost, setGhost, presenceOk, notifyPreview, setNotifyPreview, prefs, updatePrefs, isMuted, toggleMute, focus, startFocus, endFocus,
     error, clearError: () => setError(""),
     send, sendFile, sendGif, edit, remove, react, updateGroup, createGroup, setGroupMembers, leaveGroup, deleteGroup, setMemberRole, removeMember, pin, unpin, markRead, togglePin, openDirect, memberById,
     setActiveChat: setActive, now, keep, unkeep, setDisappear, canSetTimer,
-  }), [live, members, meId, chats, messages, theme, setTheme, setMyStatus, customStatus, setCustomStatus, ghost, setGhost, presenceOk, notifyPreview, setNotifyPreview, focus, startFocus, endFocus, error,
+  }), [live, members, meId, chats, messages, theme, setTheme, setMyStatus, customStatus, setCustomStatus, ghost, setGhost, presenceOk, notifyPreview, setNotifyPreview, prefs, updatePrefs, isMuted, toggleMute, focus, startFocus, endFocus, error,
        send, sendFile, sendGif, edit, remove, react, updateGroup, createGroup, setGroupMembers, leaveGroup, deleteGroup, setMemberRole, removeMember, pin, unpin, markRead, togglePin, openDirect, memberById, now, keep, unkeep, setDisappear, canSetTimer]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

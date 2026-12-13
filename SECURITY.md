@@ -1,6 +1,6 @@
 # Kizuna — security notes
 
-Kizuna is a private space for up to four people. This is an honest description of what protects it, what doesn't, and what has and hasn't been verified.
+Kizuna is a private space for a small circle of up to 20 people. This is an honest description of what protects it, what doesn't, and what has and hasn't been verified.
 
 ## What Kizuna does NOT claim
 - **It is not end-to-end encrypted.** Messages are protected in transit (TLS) and at rest by Google, and access is limited by security rules, but Google and **whoever owns the Firebase project's Google account can read everything in the Firebase console**, including sealed Time Capsules. Do not describe Kizuna as E2EE.

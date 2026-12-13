@@ -38,3 +38,11 @@ export const untilLabel = (ms: number) => {
   return `${Math.round(d / 30)} months`;
 };
 export const monthLabel = (t: number) => new Date(t).toLocaleDateString([], { month: "long", year: "numeric" });
+
+/** Turns a failed Firebase write into something a person can act on. A "permission-denied" usually means the newest rules haven't been deployed. */
+export function explainWrite(e: unknown, fallback: string): string {
+  const code = (e as { code?: string } | null)?.code;
+  if (code === "permission-denied") return "Firebase refused this change. The newest security rules probably aren’t deployed yet. Deploy firebase/firestore.rules (see the setup guide) and try again.";
+  if (code === "unavailable") return "No connection to Firebase. Check your internet and try again.";
+  return e instanceof Error && !code ? e.message : fallback;
+}

@@ -1,6 +1,6 @@
 # Kizuna — Together, always.
 
-A private, anime-inspired hangout for up to four people. One shared React codebase → Windows (Tauri 2) and Android (Capacitor).
+A private, anime-inspired hangout for a small circle of up to 20 people. One shared React codebase → Windows (Tauri 2) and Android (Capacitor).
 
 **Status: release candidate (needs real-world testing).** Everything is built; read `SECURITY.md`, run `docs/TEST-PLAN.md` on real accounts, then follow `docs/RELEASE.md`. Without a Firebase project the app offers a clearly-labelled demo mode.
 

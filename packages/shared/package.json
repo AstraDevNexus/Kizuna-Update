@@ -1,18 +1,21 @@
 {
   "name": "@kizuna/shared",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test:e2ee": "esbuild tests/e2ee.test.ts --bundle --platform=node --format=cjs --define:import.meta.env={} --outfile=.e2ee-test.cjs --log-level=error && node --test .e2ee-test.cjs"
   },
   "dependencies": {
     "@fontsource/caveat": "^5.3.0",
     "@fontsource/cormorant-garamond": "^5.3.1",
     "@fontsource/inter": "^5.3.0",
+    "@privacyresearch/libsignal-protocol-typescript": "^0.0.16",
     "firebase": "^11.10.0",
+    "libsodium-wrappers-sumo": "^0.7.15",
     "lucide-react": "^0.462.0",
     "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",
@@ -20,6 +23,7 @@
     "react-router-dom": "^6.28.0"
   },
   "devDependencies": {
+    "@types/libsodium-wrappers-sumo": "^0.7.8",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "typescript": "~5.6.3"

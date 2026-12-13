@@ -54,6 +54,7 @@ jobs:
         run: |
           printf '%s' "$ENV_LOCAL" > apps/web/.env.local
           echo "$KEYSTORE_B64" | base64 -d > apps/android/android/kizuna-release.jks
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > apps/android/android/app/google-services.json; fi
           cat > apps/android/android/keystore.properties <<EOP
           storeFile=kizuna-release.jks
           storePassword=$KEYSTORE_PASSWORD
@@ -66,6 +67,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
       - run: npm run release:unix -w @kizuna/android
       - run: cp apps/android/android/app/build/outputs/apk/release/app-release.apk "Kizuna-${GITHUB_REF_NAME#v}.apk"
       - uses: actions/upload-artifact@v4

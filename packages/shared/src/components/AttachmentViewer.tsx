@@ -3,6 +3,7 @@ import { Download, FileArchive, FileText, Minus, Plus, RotateCcw, X } from "luci
 import type { Attachment } from "../types";
 import { fetchFile, fileKind, FileUnavailableError, isTrustedFileUrl, prettySize, safeName, saveToDevice } from "../services/files";
 import { toast } from "./Toast";
+import { decryptedUrl } from "../services/encfiles";
 
 let open: ((a: Attachment | null) => void) | null = null;
 /** Opens the in-app viewer (PDF, image/GIF, archive info). Never navigates away from Kizuna. */
@@ -10,8 +11,21 @@ export const openAttachment = (a: Attachment) => open?.(a);
 
 export function AttachmentViewerHost() {
   const [att, setAtt] = useState<Attachment | null>(null);
+  const [ready, setReady] = useState<Attachment | null>(null); const [err, setErr] = useState("");
   useEffect(() => { open = setAtt; return () => { open = null; }; }, []);
-  return att ? <Viewer att={att} onClose={() => setAtt(null)} /> : null;
+  // Encrypted files are downloaded as ciphertext and decrypted here, then previewed from a local blob: URL.
+  useEffect(() => {
+    setReady(null); setErr(""); if (!att) return; if (!att.key) { setReady(att); return; }
+    let off = false; decryptedUrl(att).then((u) => !off && setReady({ ...att, url: u, key: undefined })).catch((e) => !off && setErr(e instanceof Error ? e.message : "Couldn’t open this file."));
+    return () => { off = true; };
+  }, [att]);
+  if (!att) return null;
+  if (ready) return <Viewer att={ready} onClose={() => setAtt(null)} />;
+  return (
+    <div className="fixed inset-0 z-[1050] grid place-items-center bg-night-950/95 p-6 text-center" role="dialog" aria-modal="true" aria-label="Opening encrypted file">
+      <div><p className={err ? "text-busy" : "text-ink-soft"}>{err || "Decrypting on this device…"}</p><button className="mt-4 rounded-lg border border-lav-400/30 px-3 py-1.5 text-sm" onClick={() => setAtt(null)}>Close</button></div>
+    </div>
+  );
 }
 
 function Viewer({ att, onClose }: { att: Attachment; onClose(): void }) {

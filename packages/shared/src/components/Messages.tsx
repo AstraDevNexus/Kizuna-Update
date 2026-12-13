@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bookmark, BookmarkCheck, CheckCheck, Clock, CornerUpLeft, Heart, Pencil, Pin, PinOff, Timer, Trash2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, CheckCheck, Clock, CornerUpLeft, Heart, Lock, Pencil, Pin, PinOff, Timer, Trash2 } from "lucide-react";
 import { useShared } from "../contexts/SharedContext";
 import { useApp } from "../contexts/AppContext";
 import type { Chat, Message } from "../types";
@@ -17,15 +17,17 @@ function Highlight({ text, q }: { text: string; q?: string }) {
 }
 
 import { TimedLane } from "./TimedLane";
+import { TypingIndicator } from "./TypingIndicator";
 import { openAttachment } from "./AttachmentViewer";
 import { fileKind, prettySize } from "../services/files";
+import { EncryptedImage } from "./EncryptedImage";
 
 function AttachmentView({ m }: { m: Message }) {
   const a = m.attachment!;
   if (a.kind === "art") return <div className="aspect-[16/9] w-full overflow-hidden rounded-xl"><ToriiArt /></div>;
   if (a.kind === "image" && a.url) return (
     <button type="button" onClick={() => openAttachment(a)} aria-label={`Open image ${a.name}`} className="block w-full text-left">
-      <img src={a.url} alt={a.name} loading="lazy" className="max-h-72 w-full rounded-xl object-cover" />
+      {a.key ? <EncryptedImage a={a} className="max-h-72 w-full rounded-xl object-cover" /> : <img src={a.url} alt={a.name} loading="lazy" className="max-h-72 w-full rounded-xl object-cover" />}
     </button>
   );
   const k = fileKind(a.name, a.mime, a.kind);
@@ -66,6 +68,7 @@ function Bubble({ m, chat, mine, showHeader, onReply, onEdit, query }: { m: Mess
               <span className="line-clamp-2 opacity-80">{m.replyTo.text}</span>
             </span>
           )}
+          {m.plainInEncrypted && <p className="px-2 pt-1 text-[11px] font-medium text-busy" role="note">Not encrypted: this didn’t come through Kizuna’s encrypted send. Be careful.</p>}
           {hasMedia && <AttachmentView m={m} />}
           <span className={cx("flex items-end justify-between gap-4", hasMedia && "px-2 pb-1 pt-1")}>
             <span className="whitespace-pre-wrap break-words text-[15px]">{m.deleted ? "This message was deleted" : <Highlight text={m.text} q={query} />}</span>
@@ -74,6 +77,7 @@ function Bubble({ m, chat, mine, showHeader, onReply, onEdit, query }: { m: Mess
               {m.kept && !m.deleted && <BookmarkCheck className="h-3.5 w-3.5" aria-label="Saved" />}
               {m.expiresAt && !m.kept && !m.deleted && <span className="flex items-center gap-0.5" title="Disappears automatically"><Timer className="h-3 w-3" aria-hidden />{leftLabel(m.expiresAt, now)}</span>}
               {m.edited && !m.deleted && <span>edited</span>}
+              {m.encrypted && !m.locked && !m.deleted && <Lock className="h-3 w-3" aria-label="Encrypted" />}
               {fmtTime(m.at)}
               {mine && !m.deleted && (m.pending ? <Clock className="h-3.5 w-3.5" aria-label="Sending" /> : <CheckCheck className="h-3.5 w-3.5" aria-label="Sent" />)}
             </span>
@@ -89,15 +93,15 @@ function Bubble({ m, chat, mine, showHeader, onReply, onEdit, query }: { m: Mess
         )}
         {open && (
           <div className="glass mt-1 flex flex-wrap items-center gap-1 rounded-2xl px-2 py-1" role="group" aria-label="Message actions">
-            {QUICK.map((e) => <button key={e} onClick={() => { run(react(m, e)); setOpen(false); }} aria-pressed={myEmoji === e} className={cx("rounded-full px-1.5 py-0.5 text-lg hover:bg-lav-500/20", myEmoji === e && "bg-lav-500/30")}>{e}</button>)}
-            <span className="mx-1 h-5 w-px bg-lav-400/20" />
+            {!m.locked && QUICK.map((e) => <button key={e} onClick={() => { run(react(m, e)); setOpen(false); }} aria-pressed={myEmoji === e} className={cx("rounded-full px-1.5 py-0.5 text-lg hover:bg-lav-500/20", myEmoji === e && "bg-lav-500/30")}>{e}</button>)}
+            {!m.locked && <span className="mx-1 h-5 w-px bg-lav-400/20" />}
             {!m.kept && <button className="btn-icon h-8 w-8" aria-label="Save message" title="Save — keeps it for everyone, even if the chat has disappearing messages" onClick={() => { run(keep(m)); setOpen(false); }}><Bookmark className="h-4 w-4" /></button>}
             {m.kept && m.keptBy === me.id && <button className="btn-icon h-8 w-8 text-lav-300" aria-label="Unsave message" onClick={() => { run(unkeep(m)); setOpen(false); }}><BookmarkCheck className="h-4 w-4" /></button>}
-            {(m.text || m.attachment?.kind === "image") && <button className="btn-icon h-8 w-8" aria-label="Save to Memories" title="Save to Memories (visible to everyone)" onClick={() => { setOpen(false); toMemories(); }}><Heart className="h-4 w-4" /></button>}
+            {!m.encrypted && (m.text || m.attachment?.kind === "image") && <button className="btn-icon h-8 w-8" aria-label="Save to Memories" title="Save to Memories (visible to everyone)" onClick={() => { setOpen(false); toMemories(); }}><Heart className="h-4 w-4" /></button>}
             <button className="btn-icon h-8 w-8" aria-label={pinned ? "Unpin message" : "Pin message"} title={pinned ? "Unpin" : "Pin for everyone in this chat"}
               onClick={() => { setOpen(false); if (!pinned && (chat.pins?.length ?? 0) >= 3) return setErr("You can pin up to 3 messages. Unpin one first."); run(pinned ? unpin(m) : pin(m)); }}>{pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}</button>
             <button className="btn-icon h-8 w-8" aria-label="Reply" onClick={() => { onReply(m); setOpen(false); }}><CornerUpLeft className="h-4 w-4" /></button>
-            {mine && m.text && <button className="btn-icon h-8 w-8" aria-label="Edit" onClick={() => { onEdit(m); setOpen(false); }}><Pencil className="h-4 w-4" /></button>}
+            {mine && m.text && !m.locked && <button className="btn-icon h-8 w-8" aria-label="Edit" onClick={() => { onEdit(m); setOpen(false); }}><Pencil className="h-4 w-4" /></button>}
             {mine && <button className="btn-icon h-8 w-8 hover:!bg-busy/20" aria-label="Delete" onClick={() => { if (confirm("Delete this message for everyone?")) { run(remove(m)); setOpen(false); } }}><Trash2 className="h-4 w-4" /></button>}
           </div>
         )}
@@ -127,6 +131,7 @@ export function MessageList({ chat, onReply, onEdit, savedOnly, query }: { chat:
       {list.length === 0 && <p className="py-16 text-center text-sm text-ink-mute">{q ? `No messages match “${query}”.` : savedOnly ? "No saved messages yet. Open a message and tap the bookmark to keep it." : "No messages yet. Say hi 🌸"}</p>}
       {list.map((m, i) => <Bubble key={m.id} m={m} chat={chat} mine={m.senderId === me.id} showHeader={list[i - 1]?.senderId !== m.senderId} onReply={onReply} onEdit={onEdit} query={query} />)}
       {!savedOnly && !q && <TimedLane chatId={chat.id} />}
+      {!savedOnly && !q && <TypingIndicator chatId={chat.id} />}
       <div ref={end} />
     </div>
   );

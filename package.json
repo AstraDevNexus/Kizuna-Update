@@ -1,7 +1,7 @@
 {
   "name": "kizuna",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "workspaces": [
     "apps/web",
     "apps/desktop",
@@ -22,10 +22,12 @@
     "android:apk": "npm run apk -w @kizuna/android",
     "android:release": "npm run release -w @kizuna/android",
     "version": "node scripts/set-version.mjs",
-    "preflight": "node scripts/preflight.mjs"
+    "preflight": "node scripts/preflight.mjs",
+    "test:e2ee": "npm run test:e2ee -w @kizuna/shared"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase-admin": "^12.7.0",
     "firebase-tools": "^15.37.0"
   }
 }

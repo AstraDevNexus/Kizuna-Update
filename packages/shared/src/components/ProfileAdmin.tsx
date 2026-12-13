@@ -1,3 +1,4 @@
+import { explainWrite } from "../utils";
 import { useEffect, useState, type FormEvent } from "react";
 import { Check, Copy, Ghost, LogOut, Mail, Trash2, UserRound } from "lucide-react";
 import { useApp } from "../contexts/AppContext";
@@ -31,7 +32,7 @@ export function ProfileSettings() {
       else if (photo === null) url = undefined;
       const next: AvatarSpec = url ? { ...base, photo: url } : base;
       await updateMyProfile(user.uid, name, next); setAvatar(next); setPhoto(undefined); setMsg("Saved.");
-    } catch (x) { setErr(x instanceof Error && !("code" in x) ? x.message : authMessage(x)); } finally { setBusy(false); setPct(null); }
+    } catch (x) { setErr((x as { code?: string }).code === "permission-denied" || (x as { code?: string }).code === "unavailable" ? explainWrite(x, "") : x instanceof Error && !("code" in x) ? x.message : authMessage(x)); } finally { setBusy(false); setPct(null); }
   };
   return (
     <section className="glass rounded-card p-5">

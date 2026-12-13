@@ -21,7 +21,7 @@ Console writes bypass rules, so you seed two documents by hand — this is delib
    `role` (string) = `owner`, `invitedBy` (string) = `bootstrap`, `createdAt` (timestamp) = now.
 
 ## 4. Join
-`npm run dev` → **Have an invite? Join** → use that email → click the link in the verification email → **I've confirmed my email** → pick a username/avatar. You are now the owner. Invite the others from **Settings → Circle & invitations** (they register with the invited email the same way). Maximum 4 members.
+`npm run dev` → **Have an invite? Join** → use that email → click the link in the verification email → **I've confirmed my email** → pick a username/avatar. You are now the owner. Invite the others from **Settings → Circle & invitations** (they register with the invited email the same way). Maximum 20 members (set in `MAX_MEMBERS` and the rules; change both together).
 
 ## 5. Realtime Database (presence — online/offline, status, last seen)
 1. **Build → Realtime Database → Create database** → pick a location → **Locked mode**. Copy the URL from the **Data** tab into `VITE_FIREBASE_DATABASE_URL` in `apps/web/.env.local`.
@@ -80,7 +80,7 @@ npx firebase deploy --only firestore:rules,database --config firebase/firebase.j
 - **Search:** *Search in chat* finds text and attachment names in the open conversation and highlights matches. It searches that conversation only (all of its messages are already loaded).
 - **Sign-out** now also wipes the offline copy of your messages stored on the device.
 
-## How "invitation-only, max four" is enforced
+## How "invitation-only, member cap" is enforced
 Firebase Auth cannot block sign-ups on the free plan, so enforcement lives in **Firestore Security Rules** (evaluated by Google's servers, not the app):
 - A user's data access requires a `members/{uid}` document **and** a verified email.
 - That document can only be created in one atomic batch that also deletes the matching invite and raises `meta/roster.count` by exactly 1, never above 4.

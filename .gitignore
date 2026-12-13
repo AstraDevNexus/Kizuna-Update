@@ -11,3 +11,7 @@ keystore.properties
 *.jks
 *.keystore
 service-account*.json
+
+# Firebase client config for Android (keep it out of git; CI writes it from a secret)
+google-services.json
+.e2ee-test.cjs

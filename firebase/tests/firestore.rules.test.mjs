@@ -49,9 +49,13 @@ test("cannot skip the roster counter", async () => {
   b.set(doc(db, "members/u2"), { username: "Sneaky", role: "member", avatar, createdAt: serverTimestamp() });
   b.delete(doc(db, "invites/new@x.com")); await assertFails(b.commit());
 });
-test("fifth member is rejected", async () => {
-  await env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), "meta/roster"), { count: 4 }));
+test("a member beyond the 20-seat cap is rejected", async () => {
+  await env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), "meta/roster"), { count: 20 }));
   await assertFails(join(ctx("u5", "new@x.com"), "u5"));
+});
+test("the 20th seat can still be taken", async () => {
+  await env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), "meta/roster"), { count: 19 }));
+  await assertSucceeds(join(ctx("u5", "new@x.com"), "u5"));
 });
 test("non-member cannot read members or roster", async () => {
   const db = ctx("u9", "nobody@x.com");

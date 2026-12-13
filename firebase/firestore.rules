@@ -54,7 +54,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         // seat accounting: roster must go up by exactly one, never above 4
         && getAfter(rosterPath()).data.count == get(rosterPath()).data.count + 1
-        && getAfter(rosterPath()).data.count <= 4
+        && getAfter(rosterPath()).data.count <= 20
         // the invite is consumed in the same batch
         && !existsAfter(invitePath());
 
@@ -92,7 +92,7 @@ service cloud.firestore {
         && (
           // joining: caller is not a member yet but becomes one in this batch
           ( request.resource.data.count == resource.data.count + 1
-            && request.resource.data.count <= 4
+            && request.resource.data.count <= 20
             && !exists(memberPath(request.auth.uid))
             && existsAfter(memberPath(request.auth.uid)) )
           ||
@@ -158,6 +158,51 @@ service cloud.firestore {
       allow delete: if isMember() && request.auth.uid == uid;
     }
 
+    // ---- push notifications: each person's own settings and device tokens (the sender service reads them with admin rights) ----
+    // ---- encryption device registry: PUBLIC keys only. Private keys never leave the device. ----
+    // Anyone approved can read a device's public bundle (needed to encrypt to it); only its owner can publish or remove it,
+    // and a device's identity key can never be replaced (a new key is a new device).
+    function validDevice(d, id) {
+      return d.keys().hasOnly(['deviceId', 'registrationId', 'identityKey', 'signedPreKey', 'platform', 'name', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['deviceId', 'registrationId', 'identityKey', 'signedPreKey', 'platform', 'createdAt', 'updatedAt'])
+        && d.deviceId is int && string(d.deviceId) == id
+        && d.registrationId is int
+        && d.identityKey is string && d.identityKey.size() >= 40 && d.identityKey.size() <= 100
+        && d.signedPreKey is map && d.signedPreKey.keys().hasOnly(['keyId', 'publicKey', 'signature', 'createdAt'])
+        && d.signedPreKey.publicKey is string && d.signedPreKey.publicKey.size() <= 100
+        && d.signedPreKey.signature is string && d.signedPreKey.signature.size() <= 140
+        && d.platform in ['web', 'android', 'windows']
+        && (!('name' in d) || (d.name is string && d.name.size() <= 60))
+        && d.updatedAt == request.time;
+    }
+    match /e2eeDevices/{uid}/list/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.auth.uid == uid && validDevice(request.resource.data, id)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isMember() && request.auth.uid == uid && validDevice(request.resource.data, id)
+        && request.resource.data.identityKey == resource.data.identityKey
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isMember() && request.auth.uid == uid;
+    }
+
+    match /notifPrefs/{uid} {
+      allow read: if isMember() && request.auth.uid == uid;
+      allow write: if isMember() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['enabled', 'messages', 'groups', 'contacts', 'preview', 'muted'])
+        && request.resource.data.enabled is bool && request.resource.data.messages is bool
+        && request.resource.data.groups is bool && request.resource.data.contacts is bool
+        && request.resource.data.preview in ['hidden', 'sender', 'full']
+        && request.resource.data.muted is map && request.resource.data.muted.keys().size() <= 200;
+    }
+    match /pushTokens/{uid}/devices/{id} {
+      allow read, delete: if isMember() && request.auth.uid == uid;
+      allow create, update: if isMember() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+        && request.resource.data.token is string && request.resource.data.token.size() >= 20 && request.resource.data.token.size() <= 4096
+        && request.resource.data.platform in ['web', 'android']
+        && request.resource.data.updatedAt == request.time;
+    }
+
     match /usernames/{h} {
       allow get: if isMember();
       allow list: if false;
@@ -193,7 +238,7 @@ service cloud.firestore {
 
     // Custom groups: chats/{autoId} with kind 'group', ownerId and memberIds (2-4 existing members, no duplicates).
     function validGroupIds(ids) {
-      return ids is list && ids.size() >= 2 && ids.size() <= 4 && ids.toSet().size() == ids.size()
+      return ids is list && ids.size() >= 2 && ids.size() <= 20 && ids.toSet().size() == ids.size()
         && exists(memberPath(ids[0])) && exists(memberPath(ids[1]))
         && (ids.size() < 3 || exists(memberPath(ids[2])))
         && (ids.size() < 4 || exists(memberPath(ids[3])));
@@ -204,6 +249,8 @@ service cloud.firestore {
         && (!('photoUrl' in d) || cloudUrl(d.photoUrl));
     }
     function isGroupOwner(c) { return c.data.get('ownerId', '') == request.auth.uid; }
+    // The circle owner may also delete the older shared chat (all == true) that existed before custom groups.
+    function canDeleteChat(c) { return isGroupOwner(c) || (c.data.get('all', false) == true && myRole() == 'owner'); }
 
     match /chats/{chatId} {
       // resource == null lets a member "get" a chat that doesn't exist yet (returns an empty snapshot).
@@ -234,8 +281,22 @@ service cloud.firestore {
       );
 
       allow update: if isMember() && inChatDoc(resource) && (
+        // turn on end-to-end encryption (one way: it can't be switched back off by an update).
+        // A direct chat: either person. A custom group: its owner only, because it changes things for everyone.
+        ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['e2ee'])
+          && request.resource.data.e2ee == true && resource.data.get('e2ee', false) == false
+          && ( resource.data.kind == 'direct'
+               || ( resource.data.kind == 'group' && resource.data.get('all', false) != true && resource.data.get('ownerId', '') == request.auth.uid ) ) )
+        ||
         // last-message summary + unread counters, written by participants when they send/read
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastAt', 'unread'])
+        ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastAt', 'unread'])
+          // a member can only put their own name on the preview; others may only touch its timer (expiresAt), never its text or sender
+          && ( !('lastMessage' in request.resource.data)
+               || request.resource.data.lastMessage.senderId == request.auth.uid
+               || ( resource.data.get('lastMessage', null) != null
+                    && request.resource.data.lastMessage.senderId == resource.data.lastMessage.senderId
+                    && request.resource.data.lastMessage.id == resource.data.lastMessage.id
+                    && request.resource.data.lastMessage.text == resource.data.lastMessage.text ) ) )
         ||
         // disappearing-messages timer: either person in a DM; owner/admin for the group
         ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['disappearAfter'])
@@ -266,7 +327,7 @@ service cloud.firestore {
           && request.resource.data.pins is list && request.resource.data.pins.size() <= 3 )
       );
       // Only a custom group's owner can delete it (the app deletes its messages first).
-      allow delete: if isMember() && isGroupOwner(resource);
+      allow delete: if isMember() && canDeleteChat(resource);
 
       // ---- scheduled ("time-locked") messages: no server needed. The text sits in a separate document that the
       // rules refuse to hand to anyone but the sender until the unlock time has passed.
@@ -279,6 +340,7 @@ service cloud.firestore {
           && request.resource.data.unlockAt is timestamp
           && request.resource.data.unlockAt > request.time + duration.value(30, 's')
           && request.resource.data.unlockAt < request.time + duration.value(366, 'd')
+          && get(/databases/$(db)/documents/chats/$(chatId)).data.get('e2ee', false) != true // scheduled text is readable by the server, so not in encrypted chats
           && existsAfter(/databases/$(db)/documents/chats/$(chatId)/scheduledText/$(sid));
         allow update: if false;
         allow delete: if inChat(chatId) && resource.data.senderId == request.auth.uid;
@@ -328,21 +390,37 @@ service cloud.firestore {
 
         allow read: if inChat(chatId);
 
-        allow create: if inChat(chatId)
-          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt', 'replyTo', 'attachment', 'expiresAt'])
-          && request.resource.data.senderId == request.auth.uid
-          && request.resource.data.createdAt == request.time
-          && request.resource.data.text is string
-          && request.resource.data.text.size() <= 4000
-          && (request.resource.data.text.size() > 0 || 'attachment' in request.resource.data)
-          && (!('attachment' in request.resource.data) || validAttachment(request.resource.data.attachment))
-          && (!('replyTo' in request.resource.data) || validReply(request.resource.data.replyTo))
-          && expiryOk(request.resource.data);
+        function chatE2ee() { return get(chatPath(chatId)).data.get('e2ee', false) == true; }
+
+        allow create: if inChat(chatId) && (
+          // encrypted chat: ciphertext only, one entry per verified recipient device
+          ( chatE2ee()
+            && request.resource.data.keys().hasOnly(['senderId', 'senderDeviceId', 'enc', 'ev', 'createdAt', 'expiresAt'])
+            && (!('ev' in request.resource.data) || request.resource.data.ev == true)
+            && request.resource.data.keys().hasAll(['senderId', 'senderDeviceId', 'enc', 'createdAt'])
+            && request.resource.data.senderId == request.auth.uid
+            && request.resource.data.senderDeviceId is int
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.enc is map && request.resource.data.enc.size() >= 1 && request.resource.data.enc.size() <= 60
+            && expiryOk(request.resource.data) )
+          ||
+          ( !chatE2ee()
+            && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt', 'replyTo', 'attachment', 'expiresAt'])
+            && request.resource.data.senderId == request.auth.uid
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.text is string
+            && request.resource.data.text.size() <= 4000
+            && (request.resource.data.text.size() > 0 || 'attachment' in request.resource.data)
+            && (!('attachment' in request.resource.data) || validAttachment(request.resource.data.attachment))
+            && (!('replyTo' in request.resource.data) || validReply(request.resource.data.replyTo))
+            && expiryOk(request.resource.data) )
+        );
 
         allow update: if inChat(chatId) && (
           // edit own text
           ( resource.data.senderId == request.auth.uid
             && !resource.data.get('deleted', false)
+            && !('enc' in resource.data)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited', 'editedAt'])
             && request.resource.data.text is string && request.resource.data.text.size() <= 4000
             && request.resource.data.edited == true
@@ -350,10 +428,11 @@ service cloud.firestore {
           ||
           // soft-delete own message (content is blanked; hard delete is never allowed)
           ( resource.data.senderId == request.auth.uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'text', 'attachment'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'text', 'attachment', 'enc'])
             && request.resource.data.deleted == true
-            && request.resource.data.text == ''
-            && !('attachment' in request.resource.data) )
+            && request.resource.data.get('text', '') == ''
+            && !('attachment' in request.resource.data)
+            && !('enc' in request.resource.data) )
           ||
           // SAVE: anyone in the chat can keep a message (before it expires). It then never disappears.
           ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expiresAt', 'kept', 'keptBy'])
@@ -371,12 +450,12 @@ service cloud.firestore {
             && expiryOk(request.resource.data) )
           ||
           // anyone in the chat may set/clear THEIR OWN reaction
-          ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']) && myReactionOk() )
+          ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']) && !('enc' in resource.data) && myReactionOk() )
         );
         // Hard delete is allowed ONLY once a message has expired (any chat member's app sweeps these up).
         allow delete: if inChat(chatId) && (
           ( 'expiresAt' in resource.data && resource.data.expiresAt <= request.time )
-          || isGroupOwner(get(chatPath(chatId))) );
+          || canDeleteChat(get(chatPath(chatId))) );
       }
     }
 

@@ -1,3 +1,4 @@
+import { webPush } from "./webpush";
 /**
  * Platform adapter. Shared components talk only to this interface.
  * Desktop (Tauri) and Android (Capacitor) register real implementations at start-up.
@@ -19,8 +20,21 @@ export interface PlatformAdapter {
   prepareNotifications?(): Promise<void>;
   /** Hardware/gesture back. Return true if the handler consumed it; false lets the app minimise. */
   onBack?(handler: () => boolean): () => void;
+  /** Remote push (FCM). Absent where the OS has no push channel for this app (Windows desktop). */
+  push?: PushAdapter;
+  /** OS-protected storage for the key that seals the encryption keys (Android Keystore / Windows Credential Manager). Absent in the browser. */
+  keyVault?: { label: string; getKey(): Promise<string>; reset(): Promise<void> };
   /** Called with an in-app route when the user taps a notification. */
   onNotificationOpen?(cb: (path: string) => void): () => void;
+}
+export interface PushAdapter {
+  isSupported(): Promise<boolean>;
+  permission(): Promise<NotifyPermission>;
+  /** Asks permission if needed and returns this device's FCM token. */
+  register(): Promise<{ ok: true; token: string; platform: "web" | "android" } | { ok: false; message: string }>;
+  unregister(): Promise<void>;
+  /** Fires when a push arrives while Kizuna is in the foreground (used to prove a test push really reached this device). */
+  onReceive(cb: (data: Record<string, string>) => void): () => void;
 }
 export type SaveResult = { ok: true; where?: string } | { ok: false; cancelled?: boolean; message: string };
 export type NotifyPermission = "granted" | "denied" | "prompt" | "unsupported";
@@ -29,6 +43,13 @@ export type NotifyResult = { ok: true } | { ok: false; reason: "denied" | "unsup
 /** Browser fallback so the web build behaves honestly too (desktop/Android replace this at start-up). */
 const webAdapter: PlatformAdapter = {
   name: "web",
+  push: webPush,
+  onNotificationOpen: (cb) => {
+    if (!("serviceWorker" in navigator)) return () => {};
+    const h = (e: MessageEvent) => { const d = e.data as { type?: string; path?: string } | null; if (d?.type === "kizuna-open" && typeof d.path === "string" && d.path.startsWith("/")) cb(d.path); };
+    navigator.serviceWorker.addEventListener("message", h);
+    return () => navigator.serviceWorker.removeEventListener("message", h);
+  },
   openExternal: async (url) => { const w = window.open(url, "_blank", "noopener,noreferrer"); return !!w; },
   saveFile: async (name, blob) => {
     try {

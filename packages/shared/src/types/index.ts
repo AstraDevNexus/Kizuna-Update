@@ -33,11 +33,13 @@ export interface AvatarSpec {
 export interface Member {
   id: string; name: string; status: PresenceStatus; customStatus?: string; focus?: Focus; lastSeen?: number; role?: Role; avatar: AvatarSpec;
 }
-export interface Attachment { kind: "image" | "file" | "art"; name: string; url?: string; size?: number; art?: "torii"; mime?: string }
+export interface Attachment { kind: "image" | "file" | "art"; name: string; url?: string; size?: number; art?: "torii"; mime?: string; /** encrypted chats only: the file's decryption key; it exists only after the message was decrypted on this device */ key?: string }
 export interface ReplyRef { id: string; senderId: string; text: string }
 export interface Message {
   id: string; chatId: string; senderId: string; text: string; at: number;
   attachment?: Attachment; replyTo?: ReplyRef; edited?: boolean; deleted?: boolean; pending?: boolean; reactions?: Record<string, string[]>; expiresAt?: number; kept?: boolean; keptBy?: string;
+  /** end-to-end encrypted message: `locked` means this device couldn't read it (text then holds the reason) */
+  encrypted?: boolean; locked?: boolean; /** internal: this document is an encrypted edit/reaction, not a message */ ev?: boolean; /** readable message sitting in a chat that is otherwise encrypted: it did not come through the app */ plainInEncrypted?: boolean; enc?: Record<string, string>; senderDeviceId?: number;
 }
 export interface Chat {
   id: string; kind: "group" | "direct"; title: string; description?: string;
@@ -53,4 +55,6 @@ export interface Chat {
   legacyAll?: boolean;
   /** pinned message ids (max 3), shared by everyone in the chat */
   pins?: string[];
+  /** end-to-end encryption is on for this chat (new messages only; older ones stay as they were) */
+  e2ee?: boolean;
 }

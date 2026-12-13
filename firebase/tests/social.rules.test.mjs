@@ -119,3 +119,29 @@ test("an invitation older than 30 days can no longer be used to join", async () 
   b.set(doc(db, "private/newbie"), { email: "old@x.com" }); b.update(doc(db, "meta/roster"), { count: 2 });
   await assertFails(b.commit());
 });
+
+// ---- notification preferences and device tokens
+const prefs = (o = {}) => ({ enabled: true, messages: true, groups: true, contacts: true, preview: "hidden", muted: {}, ...o });
+test("a member can save their own notification preferences but not someone else's", async () => {
+  await assertSucceeds(setDoc(doc(as("u2"), "notifPrefs/u2"), prefs({ muted: { dm_owner1_u2: true } })));
+  await assertFails(setDoc(doc(as("u3"), "notifPrefs/u2"), prefs()));
+  await assertFails(getDoc(doc(as("u3"), "notifPrefs/u2")));
+});
+test("notification preferences reject unknown values", async () => {
+  await assertFails(setDoc(doc(as("u2"), "notifPrefs/u2"), prefs({ preview: "everything" })));
+  await assertFails(setDoc(doc(as("u2"), "notifPrefs/u2"), { ...prefs(), extra: 1 }));
+});
+test("device tokens are private to their owner", async () => {
+  const tok = () => ({ token: "x".repeat(60), platform: "android", updatedAt: serverTimestamp() });
+  await assertSucceeds(setDoc(doc(as("u2"), "pushTokens/u2/devices/d1"), tok()));
+  await assertFails(setDoc(doc(as("u3"), "pushTokens/u2/devices/d2"), tok()));
+  await assertFails(getDoc(doc(as("u3"), "pushTokens/u2/devices/d1")));
+  await assertFails(setDoc(doc(as("u2"), "pushTokens/u2/devices/d3"), { ...tok(), platform: "ios" }));
+});
+
+// ---- the older shared chat can be removed by the owner only
+test("only the circle owner can delete the older shared chat", async () => {
+  await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), "chats/squad"), { kind: "group", all: true, title: "Our Squad", createdAt: new Date(), unread: {} }));
+  await assertFails(deleteDoc(doc(as("u2"), "chats/squad")));
+  await assertSucceeds(deleteDoc(doc(as("owner1"), "chats/squad")));
+});

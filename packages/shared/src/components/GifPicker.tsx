@@ -3,6 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useApp } from "../contexts/AppContext";
 import { importGif, removeGif, watchGifs, type SavedGif } from "../services/gifs";
+import { explainWrite } from "../utils";
 import { toast } from "./Toast";
 
 /** The user's own GIF collection: import from the device, tap to send, remove. Every item is a real, animated file. */
@@ -17,9 +18,9 @@ export function GifPicker({ chatId, onSent }: { chatId: string; onSent(): void }
   const add = async (f?: File) => {
     if (!f) return; setErr(""); setPct(0);
     try { if (!isLive) throw new Error("Importing GIFs needs a live Kizuna account (not demo mode)."); await importGif(uid, f, setPct); toast("GIF added to your collection", "success"); }
-    catch (e) { setErr(e instanceof Error ? e.message : "That GIF couldn’t be imported."); } finally { setPct(null); }
+    catch (e) { setErr(explainWrite(e, "That GIF couldn’t be imported.")); } finally { setPct(null); }
   };
-  const send = (g: SavedGif) => { void sendGif(chatId, g).then(onSent).catch((e) => setErr(e instanceof Error ? e.message : "That GIF couldn’t be sent.")); };
+  const send = (g: SavedGif) => { void sendGif(chatId, g).then(onSent).catch((e) => setErr(explainWrite(e, "That GIF couldn’t be sent."))); };
   const del = (g: SavedGif) => { void removeGif(uid, g.id).catch(() => setErr("Couldn’t remove that GIF.")); };
 
   return (

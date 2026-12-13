@@ -5,7 +5,7 @@ import { ref as rtRef, remove as rtRemove, set as rtSet } from "firebase/databas
 import { fb, isPresenceConfigured } from "./firebase";
 import type { AvatarSpec, Role } from "../types";
 
-export const MAX_MEMBERS = 4;
+export const MAX_MEMBERS = 20;
 export interface Profile { uid: string; username: string; role: Role; avatar: AvatarSpec; /** unique @name, if the member has chosen one */ handle?: string }
 export interface Invite { email: string; role: Exclude<Role, "owner">; createdAt?: number }
 /** Invitations stop working after this many days (enforced by the security rules too). */

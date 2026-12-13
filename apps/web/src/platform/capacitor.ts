@@ -1,11 +1,15 @@
 import { App } from "@capacitor/app";
+import { registerPlugin } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
 import { Directory, Filesystem } from "@capacitor/filesystem";
+import { PushNotifications } from "@capacitor/push-notifications";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { Share } from "@capacitor/share";
 import { setPlatform } from "@kizuna/shared";
 
 const CHANNEL = "messages";
+// Implemented natively in KizunaKeyVaultPlugin.java (registered in MainActivity).
+const KeyVault = registerPlugin<{ getKey(): Promise<{ key: string }>; reset(): Promise<void> }>("KizunaKeyVault");
 
 /** Android adapter (Capacitor). Loaded only when running inside the native shell. */
 export async function registerCapacitor() {
@@ -20,6 +24,13 @@ export async function registerCapacitor() {
     if (tap) tap(path); else pending = path;
   });
 
+  // Remote push: tapping a push notification opens the conversation it was about.
+  void PushNotifications.addListener("pushNotificationActionPerformed", (e) => {
+    const path = (e.notification.data as { path?: string } | undefined)?.path;
+    if (!path || !path.startsWith("/")) return;
+    if (tap) tap(path); else pending = path;
+  });
+
   const ensurePermission = async () => {
     let p = await LocalNotifications.checkPermissions();
     if (p.display === "prompt" || p.display === "prompt-with-rationale") p = await LocalNotifications.requestPermissions();
@@ -28,6 +39,34 @@ export async function registerCapacitor() {
 
   setPlatform({
     name: "android",
+    keyVault: {
+      label: "Android Keystore",
+      getKey: async () => (await KeyVault.getKey()).key,
+      reset: async () => { await KeyVault.reset(); },
+    },
+    push: {
+      isSupported: async () => true,
+      permission: async () => { try { const p = (await PushNotifications.checkPermissions()).receive; return p === "granted" ? "granted" : p === "denied" ? "denied" : "prompt"; } catch { return "unsupported"; } },
+      register: async () => {
+        try {
+          let p = await PushNotifications.checkPermissions();
+          if (p.receive === "prompt" || p.receive === "prompt-with-rationale") p = await PushNotifications.requestPermissions();
+          if (p.receive !== "granted") return { ok: false as const, message: "Notifications are blocked for Kizuna. Open Android Settings › Apps › Kizuna › Notifications and allow them." };
+          try { await PushNotifications.createChannel({ id: CHANNEL, name: "Messages", description: "New message alerts", importance: 4, visibility: 0, vibration: true }); } catch { /* exists */ }
+          return await new Promise<{ ok: true; token: string; platform: "android" } | { ok: false; message: string }>((resolve) => {
+            const timer = setTimeout(() => resolve({ ok: false, message: "Android didn’t return a push token. Check your internet connection and that this build includes google-services.json." }), 20000);
+            void PushNotifications.addListener("registration", (t) => { clearTimeout(timer); resolve({ ok: true, token: t.value, platform: "android" }); });
+            void PushNotifications.addListener("registrationError", (err) => { clearTimeout(timer); resolve({ ok: false, message: `Android couldn’t register for push${err.error ? `: ${err.error}` : "."} This build may be missing google-services.json.` }); });
+            void PushNotifications.register();
+          });
+        } catch (err) { return { ok: false as const, message: err instanceof Error ? err.message : "Couldn’t register for push." }; }
+      },
+      onReceive: (cb) => {
+        const h = PushNotifications.addListener("pushNotificationReceived", (n) => cb((n.data ?? {}) as Record<string, string>));
+        return () => { void h.then((x) => x.remove()); };
+      },
+      unregister: async () => { try { await PushNotifications.unregister(); } catch { /* ignore */ } },
+    },
     prepareNotifications: async () => { try { await ensurePermission(); } catch { /* ignore */ } },
     // Android has no "Save as" dialog for a webview: write the file to the app cache and open the system share sheet,
     // where "Save to device / Files / Drive" are offered. The user confirms where it goes.

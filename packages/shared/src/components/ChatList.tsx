@@ -32,16 +32,16 @@ export function ChatRow({ chat, lastLabel, at, active, onOpen }: { chat: Chat; l
   const online = peer ? peer.status !== "offline" : chat.memberIds.some((id) => id !== me.id && memberById(id) && isOnline(memberById(id)!.status));
   return (
     <button onClick={onOpen} aria-current={active ? "true" : undefined}
-      className={cx("flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors",
-        active ? "border-lav-400/40 bg-lav-500/25" : "border-lav-400/10 bg-night-800/40 hover:bg-lav-500/10")}>
-      <Avatar size={52} spec={peer?.avatar} group={chat.kind === "group"} photoUrl={chat.photoUrl} status={peer ? peer.status : online ? "available" : undefined} />
+      className={cx("flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors",
+        active ? "bg-lav-500/25" : "hover:bg-lav-500/10 active:bg-lav-500/15")}>
+      <Avatar size={48} spec={peer?.avatar} group={chat.kind === "group"} photoUrl={chat.photoUrl} status={peer ? peer.status : online ? "available" : undefined} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className="truncate font-semibold">{chat.title}</span>
+          <span className={cx("truncate", chat.unread > 0 ? "font-semibold" : "font-medium")}>{chat.title}</span>
           {chat.kind === "group" && <Users className="h-4 w-4 shrink-0 text-lav-300" aria-label="Group" />}
           {chat.pinned && <Pin className="h-3.5 w-3.5 shrink-0 text-lav-300" aria-label="Pinned" />}
         </span>
-        <span className="block truncate text-sm text-ink-soft">{lastLabel}</span>
+        <span className={cx("block truncate text-sm", chat.unread > 0 ? "text-ink" : "text-ink-soft")}>{lastLabel}</span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1.5 self-stretch">
         <span className="text-xs text-ink-mute">{at ? fmtTime(at) : ""}</span>
@@ -51,7 +51,7 @@ export function ChatRow({ chat, lastLabel, at, active, onOpen }: { chat: Chat; l
   );
 }
 
-export function ChatList({ activeId, onOpen, showSearch = true }: { activeId?: string; onOpen(id: string): void; showSearch?: boolean }) {
+export function ChatList({ activeId, onOpen, showSearch = true, padBottom }: { activeId?: string; onOpen(id: string): void; showSearch?: boolean; padBottom?: boolean }) {
   const [q, setQ] = useState("");
   const rows = useChatRows(q);
   const { chats } = useApp();
@@ -69,7 +69,7 @@ export function ChatList({ activeId, onOpen, showSearch = true }: { activeId?: s
           <NewChatButton onOpen={onOpen} />
         </div>
       )}
-      <div className="scroll-y flex-1 space-y-2 px-3 pb-3">
+      <div className={cx("scroll-y min-h-0 flex-1 px-2", padBottom ? "pb-28" : "pb-3")}>
         {rows.length === 0 && !noGroups && <p className="p-6 text-center text-sm text-ink-mute">{q ? `No conversations match “${q}”.` : "No conversations yet."}</p>}
         {rows.map(({ chat, last, lastLabel }) => <ChatRow key={chat.id} chat={chat} at={last?.at} lastLabel={lastLabel} active={chat.id === activeId} onOpen={() => onOpen(chat.id)} />)}
         {noGroups && <GroupsEmpty compact onCreate={() => setCreating(true)} />}

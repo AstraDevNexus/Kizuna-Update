@@ -24,6 +24,7 @@
 }
 
 html, body, #root { height: 100%; }
+@supports (height: 100dvh) { html, body, #root { height: 100dvh; } }
 html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 body { @apply bg-night-950 text-ink font-sans antialiased; overscroll-behavior: none; }
 :focus-visible { outline: 2px solid rgb(var(--lav-300)); outline-offset: 2px; border-radius: 0.75rem; }

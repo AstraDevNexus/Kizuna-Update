@@ -11,7 +11,7 @@ Everything below needs a real Firebase project, so it has **not** been run by th
 ## 1. Accounts & membership
 - [ ] Owner bootstrap works (seed docs → register → verify email → profile → you're Owner).
 - [ ] Invite Admin, Member A, Member B from Settings → each registers with the invited email, verifies, joins.
-- [ ] Settings shows **4 of 4 seats**; inviting a 5th email is blocked in the app.
+- [ ] Settings shows **N of 20 seats**; inviting beyond the cap is blocked in the app.
 - [ ] **Negative:** register a 5th/uninvited email → after verifying, "not invited" and nothing is readable.
 - [ ] **Negative:** register an invited email but *don't* verify → cannot get in.
 - [ ] Wrong password shows a generic message; password reset email arrives.

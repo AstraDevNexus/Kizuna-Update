@@ -1,3 +1,6 @@
+import { announceMessage } from "./push";
+import { LOCKED_SNIPPET, chatWasEncrypted, decryptMessage, encryptMessage, encryptPayload, forgetMessage, initE2EE, markChatEncrypted, type Payload } from "./e2ee";
+import { applyEvents, type OpenedItem } from "./encevents";
 import {
   arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch,
   type DocumentData, type QueryDocumentSnapshot, type Unsubscribe,
@@ -23,7 +26,7 @@ function toChat(id: string, d: DocumentData, me: string): Chat {
     disappearAfter: Number(d.disappearAfter ?? 0),
     photoUrl: typeof d.photoUrl === "string" ? d.photoUrl : undefined,
     ownerId: typeof d.ownerId === "string" ? d.ownerId : undefined, legacyAll: d.all === true,
-    pins: Array.isArray(d.pins) ? (d.pins as string[]) : [],
+    pins: Array.isArray(d.pins) ? (d.pins as string[]) : [], e2ee: d.e2ee === true,
     lastAt: millis(d.lastAt),
   };
 }
@@ -40,7 +43,7 @@ export function watchChats(me: string, cb: (c: Chat[]) => void, onError: (e: unk
   return () => { a(); b(); };
 }
 
-export const MAX_GROUP_MEMBERS = 4;
+export const MAX_GROUP_MEMBERS = 20;
 export interface NewGroup { title: string; description?: string; photoUrl?: string; ownerId: string; memberIds: string[] }
 
 /** Creates a custom group. The creator is the owner; the rules check members exist and the picture host. */
@@ -77,25 +80,36 @@ export async function getOrCreateDm(me: string, other: string) {
   return id;
 }
 
-export async function sendMessage(chatId: string, me: string, others: string[], text: string, o: { replyTo?: ReplyRef; attachment?: Attachment; expiresAfter?: number } = {}) {
+export async function sendMessage(chatId: string, me: string, others: string[], text: string, o: { replyTo?: ReplyRef; attachment?: Attachment; expiresAfter?: number; encryptFor?: { id: string; memberIds: string[] } } = {}) {
   const { db } = fb(); const ref = doc(collection(db, "chats", chatId, "messages"));
   const msg: DocumentData = { senderId: me, text, createdAt: serverTimestamp() };
-  if (o.replyTo) msg.replyTo = o.replyTo;
-  if (o.attachment) {
+  let skipped = 0;
+  if (!o.encryptFor && (await chatWasEncrypted(chatId))) throw new Error("This chat was encrypted, but it now looks switched off. Nothing was sent. Make sure everyone has the latest app, and check the rules are deployed.");
+  if (o.encryptFor) {
+    await initE2EE(me); await markChatEncrypted(chatId);
+    const a = o.attachment;
+    const e = await encryptMessage(o.encryptFor, me, ref.id, text, o.replyTo, a && a.key && a.url && (a.kind === "image" || a.kind === "file") ? { kind: a.kind, name: a.name.slice(0, 200), url: a.url, size: a.size ?? 0, mime: a.mime, key: a.key } : undefined);
+    delete msg.text; msg.senderDeviceId = e.senderDeviceId; msg.enc = e.enc; skipped = e.skipped.length;
+  } else if (o.replyTo) msg.replyTo = o.replyTo;
+  if (o.attachment && !o.encryptFor) {
     const a = o.attachment;
     msg.attachment = { kind: a.kind, name: a.name.slice(0, 200), url: a.url, size: a.size ?? 0, ...(a.mime ? { mime: a.mime } : {}) };
   }
   const expiresAt = o.expiresAfter ? Date.now() + o.expiresAfter * 1000 : undefined;
   if (expiresAt) msg.expiresAt = Timestamp.fromMillis(expiresAt); // rules check this matches the chat's timer (±10 min)
-  const upd: DocumentData = { lastMessage: { id: ref.id, text: snippet(text, o.attachment), senderId: me, at: Date.now(), ...(expiresAt ? { expiresAt } : {}) }, lastAt: serverTimestamp() };
+  const upd: DocumentData = { lastMessage: { id: ref.id, text: o.encryptFor ? LOCKED_SNIPPET : snippet(text, o.attachment), senderId: me, at: Date.now(), ...(expiresAt ? { expiresAt } : {}) }, lastAt: serverTimestamp() };
   for (const u of others) upd[`unread.${u}`] = increment(1);
   const b = writeBatch(db);
   b.set(ref, msg); b.update(doc(db, "chats", chatId), upd);
-  try { await b.commit(); } catch (e) {
+  try { await b.commit(); announceMessage(chatId, ref.id); return { skipped }; } catch (e) {
     if ((e as { code?: string }).code === "permission-denied" && expiresAt) throw new Error("Couldn’t send. Check that your device’s date and time are correct.");
     throw e;
   }
+  return { skipped };
 }
+
+/** One-way switch: new messages in this direct chat are encrypted. Older messages are left exactly as they were. */
+export const enableChatEncryption = (chatId: string) => updateDoc(doc(fb().db, "chats", chatId), { e2ee: true });
 
 export const setDisappear = (chatId: string, seconds: number) => updateDoc(doc(fb().db, "chats", chatId), { disappearAfter: seconds });
 
@@ -136,7 +150,7 @@ export async function editMessage(chat: Chat, msgId: string, text: string) {
 
 export async function deleteMessage(chat: Chat, msgId: string) {
   const { db } = fb(); const b = writeBatch(db);
-  b.update(doc(db, "chats", chat.id, "messages", msgId), { deleted: true, text: "", attachment: deleteField() });
+  b.update(doc(db, "chats", chat.id, "messages", msgId), { deleted: true, text: "", attachment: deleteField(), enc: deleteField() });
   if (chat.lastMessage?.id === msgId) b.update(doc(db, "chats", chat.id), { "lastMessage.text": "Message deleted" });
   await b.commit();
 }
@@ -162,12 +176,49 @@ function toMessage(chatId: string, d: QueryDocumentSnapshot): Message {
     attachment: x.attachment ?? undefined, replyTo: x.replyTo ?? undefined, edited: !!x.edited, deleted: !!x.deleted,
     reactions: byEmoji, pending: d.metadata.hasPendingWrites,
     expiresAt: millis(x.expiresAt), kept: !!x.kept, keptBy: x.keptBy ?? undefined,
+    ...(x.enc ? { enc: x.enc as Record<string, string>, senderDeviceId: Number(x.senderDeviceId), ...(x.ev === true ? { ev: true } : {}) } : {}),
   };
 }
 
 /** One realtime listener on the whole conversation, oldest → newest (removals from the sweep arrive here too). */
-export function watchAll(chatId: string, cb: (m: Message[]) => void, onError: (e: unknown) => void): Unsubscribe {
-  return onSnapshot(query(collection(fb().db, "chats", chatId, "messages"), orderBy("createdAt", "asc")), (s) => cb(s.docs.map((d) => toMessage(chatId, d))), onError);
+export function watchAll(chatId: string, cb: (m: Message[]) => void, onError: (e: unknown) => void, me?: string): Unsubscribe {
+  let seq = 0;
+  return onSnapshot(query(collection(fb().db, "chats", chatId, "messages"), orderBy("createdAt", "asc")), (s) => {
+    const list = s.docs.map((d) => toMessage(chatId, d));
+    if (!me || !list.some((m) => m.enc)) { cb(list); return; }
+    const mine = ++seq; // encrypted messages are opened on this device first; only the newest snapshot is delivered
+    void openEncrypted(list, me).then((out) => { if (mine === seq) cb(out); });
+  }, onError);
+}
+
+async function openEncrypted(list: Message[], me: string): Promise<Message[]> {
+  try { await initE2EE(me); } catch { return list.filter((m) => !m.ev).map((m) => (m.enc ? { ...m, text: "Encryption isn’t available on this device.", locked: true, encrypted: true } : m)); }
+  const items: OpenedItem[] = await Promise.all(list.map(async (m): Promise<OpenedItem> => {
+    if (!m.enc) return { m };
+    const r = await decryptMessage(m.chatId, m.id, m.senderId, m.senderDeviceId ?? 0, m.enc, me);
+    if (!r.ok) return { m: { ...m, text: r.reason, locked: true, encrypted: true } };
+    // An event's kind must agree with its (visible) flag, so a message can't masquerade as an event or the other way round.
+    if ((r.p.t !== "msg") !== !!m.ev) return { m: { ...m, ev: true } };
+    return { p: r.p, m: { ...m, text: r.p.text, replyTo: r.p.replyTo, encrypted: true, ...(r.p.attachment ? { attachment: r.p.attachment } : {}) } };
+  }));
+  if (items.some((it) => it.m.enc)) await markChatEncrypted(list[0].chatId);
+  // Once a chat has encrypted messages, a readable one after them can only have been added outside the app's own path: flag it.
+  const firstEnc = items.findIndex((it) => it.m.enc);
+  for (let i = 0; i < items.length; i++) {
+    const m = items[i].m;
+    if (m.deleted && m.enc === undefined) void forgetMessage(m.chatId, m.id);
+    if (firstEnc >= 0 && i > firstEnc && !m.enc && !m.deleted) items[i] = { ...items[i], m: { ...m, plainInEncrypted: true } };
+  }
+  return applyEvents(items.map((it) => (it.m.ev && !it.p ? { m: it.m } : it)));
+}
+
+/** Edit or react in an encrypted chat: a small encrypted event, folded into the message on every device. No unread bump, no push. */
+export async function sendEncEvent(chat: { id: string; memberIds: string[]; disappearAfter?: number }, me: string, ev: { t: "edit" | "react"; target: string; text?: string; emoji?: string | null }) {
+  const { db } = fb(); await initE2EE(me); const ref = doc(collection(db, "chats", chat.id, "messages"));
+  const e = await encryptPayload(chat, me, ref.id, { t: ev.t, text: ev.text ?? "", target: ev.target, ...(ev.t === "react" ? { emoji: ev.emoji ?? null } : {}) } as Omit<Payload, "v" | "c" | "id" | "s">);
+  const msg: DocumentData = { senderId: me, senderDeviceId: e.senderDeviceId, enc: e.enc, ev: true, createdAt: serverTimestamp() };
+  if (chat.disappearAfter) msg.expiresAt = Timestamp.fromMillis(Date.now() + chat.disappearAfter * 1000);
+  await setDoc(ref, msg);
 }
 
 /** Group name, description and picture (the group's owner; for the older shared chat, an owner/admin — the rules enforce it). photoUrl null removes the picture. */

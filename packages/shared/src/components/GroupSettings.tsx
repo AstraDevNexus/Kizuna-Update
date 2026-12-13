@@ -68,7 +68,7 @@ export function GroupSettingsDialog({ chat, onClose }: { chat: Chat; onClose(): 
       {!legacy && (
         <section className="flex flex-wrap gap-2 border-t border-lav-400/15 pt-4">
           {!isGroupOwner && <button type="button" onClick={() => { if (confirm(`Leave “${chat.title}”?`)) void guard(leaveGroup(chat.id).then(() => { onClose(); nav("/chats"); })); }} className="flex items-center gap-2 rounded-xl border border-lav-400/30 px-4 py-2 text-sm"><LogOut className="h-4 w-4" />Leave group</button>}
-          {isGroupOwner && <button type="button" onClick={() => { if (confirm(`Delete “${chat.title}” and all its messages for everyone? This can’t be undone.`)) void guard(deleteGroup(chat.id).then(() => { onClose(); nav("/chats"); })); }} className="flex items-center gap-2 rounded-xl border border-busy/40 px-4 py-2 text-sm text-busy hover:bg-busy/10"><Trash2 className="h-4 w-4" />Delete group</button>}
+          {(legacy ? me.role === "owner" : isGroupOwner) && <button type="button" onClick={() => { if (confirm(`Delete “${chat.title}” and all its messages for everyone? This can’t be undone.`)) void guard(deleteGroup(chat.id).then(() => { onClose(); nav("/chats"); })); }} className="flex items-center gap-2 rounded-xl border border-busy/40 px-4 py-2 text-sm text-busy hover:bg-busy/10"><Trash2 className="h-4 w-4" />Delete group</button>}
         </section>)}
       {err && <p role="alert" className="rounded-lg bg-busy/15 px-3 py-2 text-sm text-busy">{err}</p>}
     </Modal>

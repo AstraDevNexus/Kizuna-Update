@@ -3,6 +3,7 @@ import { isPermissionGranted, requestPermission, sendNotification } from "@tauri
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
+import { invoke } from "@tauri-apps/api/core";
 import { setPlatform } from "@kizuna/shared";
 
 /** Windows desktop adapter. Loaded only when running inside Tauri. */
@@ -10,6 +11,12 @@ export function registerTauri() {
   const win = getCurrentWindow();
   setPlatform({
     name: "desktop",
+    keyVault: {
+      label: "Windows Credential Manager",
+      // The Rust side returns 64 hex characters; the shared code expects base64.
+      getKey: async () => { const hex = await invoke<string>("vault_get_key"); const b = new Uint8Array(32); for (let i = 0; i < 32; i++) b[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16); return btoa(String.fromCharCode(...b)); },
+      reset: async () => { await invoke("vault_reset"); },
+    },
     windowControls: {
       minimize: () => void win.minimize(),
       toggleMaximize: () => void win.toggleMaximize(),

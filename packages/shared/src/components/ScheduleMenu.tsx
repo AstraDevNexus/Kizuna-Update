@@ -13,7 +13,7 @@ export function ScheduleMenu({ chatId, text, onScheduled }: { chatId: string; te
   const { isLive } = useApp(); const { user } = useAuth();
   const [when, setWhen] = useState(() => local(Date.now() + 3_600_000));
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  if (!isLive) return <p className="w-64 text-sm text-ink-soft">Scheduling needs a live Kizuna account; it isn’t available in demo mode.</p>;
+  if (!isLive) return <p className="w-full text-sm md:w-64 text-ink-soft">Scheduling needs a live Kizuna account; it isn’t available in demo mode.</p>;
   const save = async () => {
     const at = new Date(when).getTime(); const p = text.trim() ? whenProblem(at) : "Type a message first.";
     if (p) { setErr(p); return; }
@@ -22,7 +22,7 @@ export function ScheduleMenu({ chatId, text, onScheduled }: { chatId: string; te
     catch { setErr("Couldn’t schedule that message. Check your connection and try again."); } finally { setBusy(false); }
   };
   return (
-    <div className="w-[min(20rem,calc(100vw-2rem))] space-y-3">
+    <div className="w-full space-y-3 md:w-80">
       <b className="flex items-center gap-2 text-sm"><Clock className="h-4 w-4" />Schedule message</b>
       <p className="line-clamp-3 rounded-lg bg-black/20 px-2.5 py-2 text-sm text-ink-soft">{text.trim() || "Type your message in the box first."}</p>
       <label className="block text-xs text-ink-soft">Unlocks at<input type="datetime-local" value={when} min={local(Date.now() + MIN_LEAD_MS)} onChange={(e) => setWhen(e.target.value)} className="mt-1 block w-full rounded-lg bg-black/20 px-2.5 py-2 text-sm text-ink outline-none [color-scheme:dark]" /></label>
