@@ -63,7 +63,7 @@ export function Avatar({ size = 48, spec, group, photoUrl, status, className }: 
   return (
     <span className={cx("relative inline-block shrink-0", className)} style={{ width: size, height: size }}>
       <span className="block h-full w-full overflow-hidden rounded-full ring-2 ring-lav-400/30">
-        {group && photoUrl ? <img src={photoUrl} alt="" loading="lazy" className="h-full w-full object-cover" /> : photo && broken !== photo ? <img src={photo} alt="" loading="lazy" decoding="async" onError={() => setBroken(photo)} className="h-full w-full object-cover" /> : group || !spec ? <GroupArt /> : <AvatarArt spec={spec} />}
+        {group && photoUrl ? <img src={photoUrl} alt="" loading="lazy" className="h-full w-full object-cover" /> : photo && broken !== photo ? <img src={photo} alt="" loading="lazy" decoding="async" onError={() => setBroken(photo)} className="img-in h-full w-full object-cover" /> : group || !spec ? <GroupArt /> : <AvatarArt spec={spec} />}
       </span>
       {status && (
         <span

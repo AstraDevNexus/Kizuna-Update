@@ -20,20 +20,22 @@ export function ProfileSettings() {
   const [photo, setPhoto] = useState<File | null | undefined>(undefined); // undefined = keep current, null = remove, File = new
   const [msg, setMsg] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [pct, setPct] = useState<number | null>(null);
   if (!profile || !user || !avatar) return null;
+  const persist = async (file: File | null | undefined, nextAvatar = avatar) => {
+    setBusy(true); setMsg(""); setErr(""); setPct(null);
+    try {
+      const { photo: current, ...base } = nextAvatar; let url = current;
+      if (file) { setPct(0); url = (await uploadToCloudinary(await makeAvatarBlob(file), "avatar.jpg", setPct)).url; }
+      else if (file === null) url = undefined;
+      const next: AvatarSpec = url ? { ...base, photo: url } : base;
+      await updateMyProfile(user.uid, name, next); setAvatar(next); setPhoto(undefined); setMsg(file !== undefined ? "Saved — your picture now shows on all your devices." : "Saved.");
+    } catch (x) { setPhoto(undefined); setErr((x as { code?: string }).code === "permission-denied" || (x as { code?: string }).code === "unavailable" ? explainWrite(x, "") : x instanceof Error && !("code" in x) ? x.message : authMessage(x)); } finally { setBusy(false); setPct(null); }
+  };
+  // Choosing or removing a picture saves it straight away (no separate Save press needed).
   const choose = (f: File | null | undefined) => {
     if (f) { try { validateFile(f, "image"); } catch (x) { setErr((x as Error).message); return; } }
-    setErr(""); setPhoto(f);
+    setErr(""); setPhoto(f); if (f !== undefined) void persist(f);
   };
-  const save = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true); setMsg(""); setErr(""); setPct(null);
-    try {
-      const { photo: current, ...base } = avatar; let url = current;
-      if (photo) { setPct(0); url = (await uploadToCloudinary(await makeAvatarBlob(photo), "avatar.jpg", setPct)).url; }
-      else if (photo === null) url = undefined;
-      const next: AvatarSpec = url ? { ...base, photo: url } : base;
-      await updateMyProfile(user.uid, name, next); setAvatar(next); setPhoto(undefined); setMsg("Saved.");
-    } catch (x) { setErr((x as { code?: string }).code === "permission-denied" || (x as { code?: string }).code === "unavailable" ? explainWrite(x, "") : x instanceof Error && !("code" in x) ? x.message : authMessage(x)); } finally { setBusy(false); setPct(null); }
-  };
+  const save = (e: FormEvent) => { e.preventDefault(); void persist(undefined); };
   return (
     <section className="glass rounded-card p-5">
       <h2 className="mb-3 flex items-center gap-2 font-medium text-lav-300"><UserRound className="h-4 w-4" />Profile</h2>

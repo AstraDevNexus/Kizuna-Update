@@ -44,6 +44,7 @@ function Bubble({ m, chat, mine, showHeader, onReply, onEdit, query }: { m: Mess
   const { pin, unpin } = useApp();
   const pinned = !!chat.pins?.includes(m.id);
   const [note, setNote] = useState("");
+  const [fresh] = useState(() => Date.now() - m.at < 4000); // only messages that just arrived animate in, not the whole history
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState("");
   const sender = memberById(m.senderId);
@@ -56,7 +57,7 @@ function Bubble({ m, chat, mine, showHeader, onReply, onEdit, query }: { m: Mess
     setErr(""); void run(saveMessage(m, chat).then(() => { setNote("Saved to Memories"); setTimeout(() => setNote(""), 2500); }));
   };
   return (
-    <div id={`msg-${m.id}`} className={cx("flex items-end gap-3 rounded-2xl", mine && "flex-row-reverse")}>
+    <div id={`msg-${m.id}`} className={cx("flex items-end gap-3 rounded-2xl", fresh && "msg-in", mine && "flex-row-reverse")}>
       {!mine && chat.kind === "group" && (showHeader ? <Avatar size={40} spec={sender?.avatar} /> : <span className="w-10 shrink-0" />)}
       <div className={cx("flex max-w-[78%] flex-col", mine ? "items-end" : "items-start", hasMedia && "w-[min(26rem,78%)]")}>
         {!mine && chat.kind === "group" && showHeader && <span className="mb-0.5 ml-1 text-sm font-medium text-lav-300">{sender?.name ?? "Former member"}</span>}

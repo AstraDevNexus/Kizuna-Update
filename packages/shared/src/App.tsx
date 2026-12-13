@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { ChatView } from "./components/ChatView";
 import { DesktopShell } from "./components/DesktopShell";
@@ -25,6 +25,15 @@ import { ReminderBanner } from "./components/ReminderBanner";
 import { ConnectionBanner } from "./components/ConnectionBanner";
 import type { Member } from "./types";
 
+/** Low-end phones (few cores / little memory / data saver) get a lighter look: fewer animations, no blur. */
+function useMotionTier() {
+  useEffect(() => {
+    const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+    const weak = (n.hardwareConcurrency ?? 8) <= 4 || (n.deviceMemory ?? 8) <= 2 || n.connection?.saveData === true;
+    document.documentElement.dataset.motion = weak ? "lite" : "full";
+  }, []);
+}
+
 function MobileChat() {
   const { id = "" } = useParams();
   const nav = useNavigate();
@@ -33,7 +42,7 @@ function MobileChat() {
 
 function AppRoutes() {
   const desktop = useIsDesktop();
-  useNativeNavigation();
+  useNativeNavigation(); useMotionTier();
   return (
     <Routes>
       <Route element={desktop ? <DesktopShell /> : <MobileShell />}>

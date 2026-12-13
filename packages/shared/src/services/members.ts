@@ -1,5 +1,5 @@
 import {
-  collection, deleteDoc, doc, getDoc, increment, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch, type Unsubscribe,
+  collection, deleteDoc, doc, getDoc, getDocFromServer, increment, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch, type Unsubscribe,
 } from "firebase/firestore";
 import { ref as rtRef, remove as rtRemove, set as rtSet } from "firebase/database";
 import { fb, isPresenceConfigured } from "./firebase";
@@ -58,8 +58,13 @@ export async function ensurePrivateRecord(uid: string, email: string) {
 /** Owner only: promote a member to admin or demote an admin (the rules also forbid touching the owner role). */
 export const setMemberRole = (uid: string, role: "member" | "admin") => updateDoc(doc(fb().db, "members", uid), { role });
 
-export const updateMyProfile = (uid: string, username: string, avatar: AvatarSpec) =>
-  updateDoc(doc(fb().db, "members", uid), { username: username.trim(), avatar });
+/** Saves my profile, then reads it back from the server so "Saved" only appears when it really is stored for every device. */
+export async function updateMyProfile(uid: string, username: string, avatar: AvatarSpec) {
+  const ref = doc(fb().db, "members", uid);
+  await updateDoc(ref, { username: username.trim(), avatar });
+  const back = (await getDocFromServer(ref)).data()?.avatar as AvatarSpec | undefined;
+  if ((back?.photo ?? null) !== (avatar.photo ?? null)) throw new Error("The picture didn’t reach the server. Check your connection and try again.");
+}
 
 // ---- owner tools ----
 export function watchInvites(cb: (i: Invite[]) => void): Unsubscribe {

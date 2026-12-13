@@ -11,7 +11,7 @@ export function Popover({ open, onClose, children, className }: { open: boolean;
     return () => { document.removeEventListener("mousedown", down); document.removeEventListener("touchstart", down); document.removeEventListener("keydown", key); };
   }, [open, onClose]);
   if (!open) return null;
-  return <div ref={ref} role="menu" className={cx("glass !bg-night-900/95 absolute z-30 rounded-2xl p-1.5 shadow-2xl shadow-black/40", className)}>{children}</div>;
+  return <div ref={ref} role="menu" className={cx("pop-in glass !bg-night-900/95 absolute z-30 rounded-2xl p-1.5 shadow-2xl shadow-black/40", className)}>{children}</div>;
 }
 
 export function MenuItem({ icon, children, onClick }: { icon?: ReactNode; children: ReactNode; onClick(): void }) {

@@ -1,5 +1,5 @@
 import { Calendar, FolderHeart, Hourglass, Image as ImageIcon, Maximize2, Minus, MessageSquare, Plus, Settings, Users, X } from "lucide-react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "../contexts/AppContext";
 import { useDesktopShortcuts } from "../hooks/useShortcuts";
 import { getPlatform } from "../services/platform";
@@ -63,14 +63,14 @@ function Sidebar() {
 }
 
 export function DesktopShell() {
-  useDesktopShortcuts();
+  useDesktopShortcuts(); const seg = useLocation().pathname.split("/")[1] || "";
   return (
     <div className="relative h-full overflow-hidden">
       <NightScene /><Petals />
       <div className="absolute inset-0 p-3 xl:p-6">
         <div className="glass flex h-full flex-col overflow-hidden rounded-[1.75rem] shadow-2xl shadow-black/50">
           <TitleBar />
-          <div className="flex min-h-0 flex-1"><Sidebar /><main className="min-w-0 flex-1 pb-4 pr-4"><Outlet /></main></div>
+          <div className="flex min-h-0 flex-1"><Sidebar /><main className="min-w-0 flex-1 pb-4 pr-4"><div key={seg} className="page-in h-full"><Outlet /></div></main></div>
         </div>
       </div>
     </div>

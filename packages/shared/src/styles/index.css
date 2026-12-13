@@ -47,3 +47,24 @@ body { @apply bg-night-950 text-ink font-sans antialiased; overscroll-behavior: 
 .flash { animation: flash 1.6s ease-out; }
 .safe-top { padding-top: env(safe-area-inset-top); }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+
+/* ---- motion: transform/opacity only (GPU-friendly), short, and switched off for reduced-motion or low-power devices ---- */
+:root { --ease-out: cubic-bezier(.22,.8,.26,1); --dur-fast: 140ms; --dur: 220ms; }
+@keyframes k-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes k-pop { from { opacity: 0; transform: translate3d(0,6px,0) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes k-rise { from { opacity: 0; transform: translate3d(0,8px,0); } to { opacity: 1; transform: none; } }
+@keyframes k-sheet { from { opacity: 0; transform: translate3d(0,24px,0) scale(.98); } to { opacity: 1; transform: none; } }
+.page-in { animation: k-fade var(--dur) var(--ease-out) both; }
+.pop-in { animation: k-pop var(--dur-fast) var(--ease-out) both; transform-origin: bottom left; }
+.msg-in { animation: k-rise var(--dur) var(--ease-out) both; }
+.scrim-in { animation: k-fade var(--dur-fast) linear both; }
+.sheet-in { animation: k-sheet var(--dur) var(--ease-out) both; }
+.img-in { animation: k-fade 260ms ease-out both; }
+button, [role="menuitem"], [role="radio"], a { transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), opacity var(--dur-fast), color var(--dur-fast); }
+button:not(:disabled):active, [role="radio"]:active { transform: scale(.94); }
+@media (hover: none) { button:not(:disabled):active { transition-duration: 60ms; } }
+/* off: user asked for less motion, or this looks like a low-end phone (set in App.tsx) */
+@media (prefers-reduced-motion: reduce) { .page-in, .pop-in, .msg-in, .scrim-in, .sheet-in, .img-in { animation: none !important; } button:active { transform: none !important; } }
+html[data-motion="lite"] .page-in, html[data-motion="lite"] .msg-in, html[data-motion="lite"] .img-in, html[data-motion="lite"] .petal { animation: none !important; }
+html[data-motion="lite"] .glass { backdrop-filter: none; -webkit-backdrop-filter: none; }
+html[data-motion="lite"] .pop-in, html[data-motion="lite"] .sheet-in { animation-duration: 90ms; }
