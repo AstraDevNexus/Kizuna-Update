@@ -57,7 +57,7 @@ export function MemoriesPage() {
       {tab === "collections" && !col && (
         <div className="space-y-5">
           <form className="flex max-w-md gap-2" onSubmit={(e) => { e.preventDefault(); if (newCol.trim()) { void run(createCollection(newCol)); setNewCol(""); } }}>
-            <input value={newCol} maxLength={40} onChange={(e) => setNewCol(e.target.value)} placeholder="New collection (e.g. Sakura trip)" aria-label="New collection name" className="glass-soft h-11 min-w-0 flex-1 rounded-xl px-3 text-sm outline-none" />
+            <input value={newCol} maxLength={40} onChange={(e) => setNewCol(e.target.value)} placeholder="New collection (e.g. Summer trip)" aria-label="New collection name" className="glass-soft h-11 min-w-0 flex-1 rounded-xl px-3 text-sm outline-none" />
             <button className="rounded-xl bg-lav-500 px-4 text-sm font-medium text-white">Create</button></form>
           {collections.length === 0 ? <p className="text-ink-mute">No collections yet.</p> : (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">{collections.map((c) => {

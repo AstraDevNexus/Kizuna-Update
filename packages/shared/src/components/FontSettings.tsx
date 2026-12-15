@@ -3,7 +3,7 @@ import { Check, Trash2, Type, Upload } from "lucide-react";
 import { getScales, importFont, listFonts, loadAllFonts, removeFont, restoreDefaultFonts, SCALE_MAX, SCALE_MIN, selected, setFont, setScale, type StoredFont } from "../services/fonts";
 import { toast } from "./Toast";
 
-const SAMPLE = "Kizuna 🌸 Hello · नमस्कार · मराठी मजकूर";
+const SAMPLE = "Kizuna ✨ Hello · नमस्कार · मराठी मजकूर";
 
 /** Settings → Appearance → Custom fonts. Fonts stay on this device. */
 export function FontSettings() {

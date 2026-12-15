@@ -24,7 +24,7 @@ export function DisappearingDialog({ chat, onClose }: { chat: Chat; onClose(): v
         <div role="radiogroup" aria-label="Timer" className="space-y-1.5">
           {OPTIONS.map((sec) => (
             <button key={sec} role="radio" aria-checked={current === sec} disabled={!allowed || busy} onClick={() => void pick(sec)}
-              className={cx("flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-[15px] disabled:opacity-60", current === sec ? "border-lav-400 bg-lav-500/20" : "border-lav-400/15 hover:bg-lav-500/10")}>
+              className={cx("flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-kz15 disabled:opacity-60", current === sec ? "border-lav-400 bg-lav-500/20" : "border-lav-400/15 hover:bg-lav-500/10")}>
               {timerLabel(sec)}{current === sec && <Check className="h-4 w-4 text-lav-300" />}
             </button>
           ))}

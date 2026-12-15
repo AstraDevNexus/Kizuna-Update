@@ -39,7 +39,7 @@ function NoteDialog({ note, onClose }: { note?: SpaceItem; onClose(): void }) {
     <Modal title={note ? "Edit note" : "New note"} onClose={onClose} wide>
       <form onSubmit={save} className="space-y-3">
         <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Title" className={`${inputCls} w-full`} autoFocus={!note} />
-        <textarea value={body} maxLength={5000} rows={10} onChange={(e) => setBody(e.target.value)} placeholder="Write something…" aria-label="Note" className="glass-soft w-full resize-y rounded-xl px-3 py-2 text-[15px] outline-none" />
+        <textarea value={body} maxLength={5000} rows={10} onChange={(e) => setBody(e.target.value)} placeholder="Write something…" aria-label="Note" className="glass-soft w-full resize-y rounded-xl px-3 py-2 text-kz15 outline-none" />
         {err && <p role="alert" className="text-sm text-busy">{err}</p>}
         <p className="text-xs text-ink-mute">Everyone in Kizuna can edit shared notes. If two people save at once, the last save wins.</p>
         <div className="flex gap-2"><button disabled={busy} className={`${btnCls} h-11 flex-1`}>{busy ? "Saving…" : "Save"}</button>

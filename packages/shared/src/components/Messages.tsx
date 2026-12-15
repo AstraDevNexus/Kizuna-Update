@@ -81,11 +81,11 @@ function Bubble({ m, chat, mine, after, showHeader, onReply, onEdit, query }: { 
               <span className="chat-text line-clamp-2 opacity-80">{m.replyTo.text}</span>
             </span>
           )}
-          {m.plainInEncrypted && <p className="px-2 pt-1 text-[11px] font-medium text-busy" role="note">Not encrypted: this didn’t come through Kizuna’s encrypted send. Be careful.</p>}
+          {m.plainInEncrypted && <p className="px-2 pt-1 text-kz11 font-medium text-busy" role="note">Not encrypted: this didn’t come through Kizuna’s encrypted send. Be careful.</p>}
           {hasMedia && <AttachmentView m={m} />}
           <span className={cx("flex items-end justify-between gap-4", hasMedia && "px-2 pb-1 pt-1")}>
-            <span className="chat-text whitespace-pre-wrap break-words text-[15px]">{m.deleted ? "This message was deleted" : <Highlight text={m.text} q={query} />}</span>
-            <span className={cx("ml-auto flex shrink-0 items-center gap-1 text-[11px]", mine && !m.deleted ? "text-white/70" : "text-ink-mute")}>
+            <span className="chat-text whitespace-pre-wrap break-words text-kz15">{m.deleted ? "This message was deleted" : <Highlight text={m.text} q={query} />}</span>
+            <span className={cx("ml-auto flex shrink-0 items-center gap-1 text-kz11", mine && !m.deleted ? "text-white/70" : "text-ink-mute")}>
               {pinned && !m.deleted && <Pin className="h-3 w-3" aria-label="Pinned" />}
               {m.kept && !m.deleted && <BookmarkCheck className="h-3.5 w-3.5" aria-label="Saved" />}
               {m.expiresAt && !m.kept && !m.deleted && <span className="flex items-center gap-0.5" title="Disappears automatically"><Timer className="h-3 w-3" aria-hidden />{leftLabel(m.expiresAt, now)}</span>}

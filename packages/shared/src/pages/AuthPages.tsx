@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { TermsCheck } from "../components/LegalDialog";
 import { AvatarPicker } from "../components/AvatarPicker";
-import { Logo, NightScene, Petals } from "../components/Scenery";
+import { Logo, NightScene } from "../components/Scenery";
 import { AVATAR_PRESETS } from "../data/avatars";
 import { useAuth } from "../contexts/AuthContext";
 import { authMessage, login, logout, MIN_PASSWORD, register, resendVerification, resetPassword } from "../services/auth";
@@ -10,12 +10,18 @@ import type { AvatarSpec } from "../types";
 
 function Layout({ title, children, wide }: { title: string; children: ReactNode; wide?: boolean }) {
   return (
-    <div className="relative grid min-h-full place-items-center overflow-y-auto p-4">
-      <NightScene /><Petals />
-      <main className={`glass relative w-full ${wide ? "max-w-lg" : "max-w-md"} rounded-[1.75rem] p-7 shadow-2xl shadow-black/50`}>
-        <div className="mb-6 flex items-center gap-3"><Logo size={44} /><div><p className="text-xl font-semibold leading-none">Kizuna</p><p className="mt-1 text-xs text-ink-soft">Together, always.</p></div></div>
-        <h1 className="mb-4 text-2xl font-semibold">{title}</h1>
-        {children}
+    <div className="relative flex min-h-full flex-col items-center justify-center overflow-y-auto px-5 py-8">
+      <NightScene />
+      <main className={`relative w-full ${wide ? "max-w-lg" : "max-w-sm"}`}>
+        <div className="mb-7 flex flex-col items-center text-center">
+          <Logo size={88} />
+          <p className="mt-2 font-serif text-4xl font-medium tracking-wide">Kizuna</p>
+          <p className="mt-1 text-xs tracking-[0.22em] text-ink-mute">Together, always.</p>
+        </div>
+        <div className="glass rounded-[1.5rem] p-6 shadow-2xl shadow-black/50">
+          <h1 className="mb-4 text-xl font-semibold">{title}</h1>
+          {children}
+        </div>
       </main>
     </div>
   );
@@ -23,7 +29,7 @@ function Layout({ title, children, wide }: { title: string; children: ReactNode;
 function Field({ label, ...p }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="block text-sm"><span className="mb-1 block text-ink-soft">{label}</span>
-      <input {...p} className="glass-soft h-12 w-full rounded-xl px-4 text-[15px] text-ink outline-none placeholder:text-ink-mute focus:border-lav-400/60" />
+      <input {...p} className="glass-soft h-12 w-full rounded-xl px-4 text-kz15 text-ink outline-none placeholder:text-ink-mute focus:border-lav-400/60" />
     </label>
   );
 }
@@ -85,7 +91,7 @@ export function SignedOutFlow() {
         <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field label="Password" type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} />
         <Err m={err} /><Primary busy={busy}>Sign in</Primary>
-        <div className="flex justify-between"><Link onClick={() => go("forgot")}>Forgot password?</Link><Link onClick={() => go("register")}>Have an invite? Join</Link></div>
+        <div className="flex justify-between"><Link onClick={() => go("forgot")}>Forgot password?</Link><Link onClick={() => go("register")}>Have an invitation? Create an account</Link></div>
       </form>
     </Layout>
   );

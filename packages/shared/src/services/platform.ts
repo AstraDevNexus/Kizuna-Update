@@ -24,6 +24,8 @@ export interface PlatformAdapter {
   push?: PushAdapter;
   /** OS-protected storage for the key that seals the encryption keys (Android Keystore / Windows Credential Manager). Absent in the browser. */
   keyVault?: { label: string; getKey(): Promise<string>; reset(): Promise<void> };
+  /** Reports screenshots (Android 14+) and screen recordings (Android 15+) of this app. Absent where the OS gives no such signal. */
+  capture?: { start(cb: (kind: "screenshot" | "recording") => void): Promise<{ screenshots: boolean; recordings: boolean }>; stop(): Promise<void> };
   /** Called with an in-app route when the user taps a notification. */
   onNotificationOpen?(cb: (path: string) => void): () => void;
 }

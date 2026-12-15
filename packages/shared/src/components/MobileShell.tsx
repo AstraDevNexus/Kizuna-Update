@@ -16,7 +16,7 @@ export function MobileShell() {
           <ul className="flex justify-around px-1 pt-2">
             {TABS.map(({ to, label, icon: Icon }) => (
               <li key={to} className="min-w-0 flex-1 basis-0">
-                <NavLink to={to} aria-label={label} className={({ isActive }) => cx("flex min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 text-[11px] font-medium leading-none", isActive ? "text-lav-300" : "text-ink-mute")}>
+                <NavLink to={to} aria-label={label} className={({ isActive }) => cx("flex min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 text-kz11 font-medium leading-none", isActive ? "text-lav-300" : "text-ink-mute")}>
                   {({ isActive }) => (<><Icon className="h-6 w-6 shrink-0" aria-hidden /><span className="block w-full truncate whitespace-nowrap text-center">{SHORT[to] ?? label}</span><span className={cx("h-0.5 w-8 rounded-full", isActive ? "bg-lav-400" : "bg-transparent")} /></>)}
                 </NavLink>
               </li>

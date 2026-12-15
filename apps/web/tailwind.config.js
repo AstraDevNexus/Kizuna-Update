@@ -14,6 +14,12 @@ export default {
         sans: ["Inter", "Segoe UI", "system-ui", "sans-serif"],
         brand: ["Caveat", "Segoe Script", "cursive"],
       },
+      // Text sizes follow --font-scale (set when a custom app font has its own size). Only text grows: spacing, icons and layout stay put.
+      fontSize: Object.fromEntries(Object.entries({
+        xs: [0.75, 1], sm: [0.875, 1.25], base: [1, 1.5], lg: [1.125, 1.75], xl: [1.25, 1.75], "2xl": [1.5, 2], "3xl": [1.875, 2.25],
+        "4xl": [2.25, 2.5], "5xl": [3, 1], "6xl": [3.75, 1], "7xl": [4.5, 1], "8xl": [6, 1], "9xl": [8, 1],
+        kz10: [0.625, 0.9], kz11: [0.6875, 1], kz15: [0.9375, 1.4], kz32: [2, 1.15],
+      }).map(([k, [f, l]]) => [k, [`calc(${f}rem * var(--font-scale, 1))`, `calc(${l}rem * var(--font-scale, 1))`]])),
       borderRadius: { card: "1.25rem" },
     },
   },

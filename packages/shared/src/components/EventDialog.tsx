@@ -43,7 +43,7 @@ export function EventDialog({ event, day, readOnly, onClose }: Props) {
     if (!event || !confirm(`Delete “${event.title}” for everyone?`)) return;
     setBusy(true); try { await remove(event.id); onClose(); } catch { setErr("Couldn’t delete that."); setBusy(false); }
   };
-  const field = "glass-soft h-11 w-full rounded-xl px-3 text-[15px] outline-none disabled:opacity-60";
+  const field = "glass-soft h-11 w-full rounded-xl px-3 text-kz15 outline-none disabled:opacity-60";
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4" onClick={onClose}>
@@ -72,7 +72,7 @@ export function EventDialog({ event, day, readOnly, onClose }: Props) {
           <label className="block text-sm"><span className="mb-1 block text-ink-soft">Reminder</span>
             <select value={remind} onChange={(e) => setRemind(Number(e.target.value))} className={field}>{REMIND_OPTIONS.map((m) => <option key={m} value={m}>{remindLabel(m)}</option>)}</select></label>
           <label className="block text-sm"><span className="mb-1 block text-ink-soft">Notes (optional)</span>
-            <textarea value={notes} maxLength={500} rows={2} onChange={(e) => setNotes(e.target.value)} className="glass-soft w-full resize-none rounded-xl px-3 py-2 text-[15px] outline-none" /></label>
+            <textarea value={notes} maxLength={500} rows={2} onChange={(e) => setNotes(e.target.value)} className="glass-soft w-full resize-none rounded-xl px-3 py-2 text-kz15 outline-none" /></label>
         </fieldset>
         {err && <p role="alert" className="rounded-lg bg-busy/15 px-3 py-2 text-sm text-busy">{err}</p>}
         <p className="text-xs text-ink-mute">Everyone in Kizuna can see this event{event ? "" : ", and gets the reminder"}.</p>

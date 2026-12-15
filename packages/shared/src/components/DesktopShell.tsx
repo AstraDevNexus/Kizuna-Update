@@ -45,7 +45,7 @@ function Sidebar() {
       <ul className="space-y-1.5">
         {NAV.map(({ to, label, icon: Icon }) => (
           <li key={to}>
-            <NavLink to={to} className={({ isActive }) => cx("flex items-center gap-4 rounded-xl px-4 py-3 text-[15px] font-medium transition-colors", isActive ? "bg-lav-500/90 text-white" : "text-ink-soft hover:bg-lav-500/15 hover:text-ink")}>
+            <NavLink to={to} className={({ isActive }) => cx("flex items-center gap-4 rounded-xl px-4 py-3 text-kz15 font-medium transition-colors", isActive ? "bg-lav-500/90 text-white" : "text-ink-soft hover:bg-lav-500/15 hover:text-ink")}>
               <Icon className="h-5 w-5" aria-hidden />{label}
             </NavLink>
           </li>

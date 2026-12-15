@@ -61,7 +61,7 @@ export function CalendarPage() {
               );
             })}
           </div>
-          <p className="mt-2 flex gap-3 text-xs text-ink-mute"><span>🌸 Plan</span><span>📅 Event</span><span>🎂 Birthday</span></p>
+          <p className="mt-2 flex gap-3 text-xs text-ink-mute"><span>📌 Plan</span><span>📅 Event</span><span>🎂 Birthday</span></p>
         </section>
 
         <div className="space-y-6">

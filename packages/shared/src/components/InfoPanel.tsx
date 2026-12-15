@@ -30,7 +30,7 @@ export function InfoPanel({ chat, onShareFile, onClose }: { chat: Chat; onShareF
         {people.map((p) => (
           <li key={p.id} className="flex items-center gap-3">
             <Avatar size={44} spec={p.avatar} status={p.status} />
-            <div><p className="font-medium leading-tight">{p.id === me.id ? "You" : p.name}{chat.kind === "group" && (() => { const r = chat.legacyAll || !chat.ownerId ? p.role : p.id === chat.ownerId ? "owner" : "member"; return r && r !== "member" ? <span className="ml-2 rounded-full bg-lav-500/25 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-lav-200">{r}</span> : null; })()}</p><p className={`text-sm ${color(p.status)}`}>{statusLabel[p.status]}{p.status === "offline" && p.lastSeen ? ` · ${timeAgo(p.lastSeen)}` : ""}</p>{p.customStatus && <p className="text-xs text-ink-soft">{p.customStatus}</p>}</div>
+            <div><p className="font-medium leading-tight">{p.id === me.id ? "You" : p.name}{chat.kind === "group" && (() => { const r = chat.legacyAll || !chat.ownerId ? p.role : p.id === chat.ownerId ? "owner" : "member"; return r && r !== "member" ? <span className="ml-2 rounded-full bg-lav-500/25 px-2 py-0.5 text-kz10 font-medium uppercase tracking-wide text-lav-200">{r}</span> : null; })()}</p><p className={`text-sm ${color(p.status)}`}>{statusLabel[p.status]}{p.status === "offline" && p.lastSeen ? ` · ${timeAgo(p.lastSeen)}` : ""}</p>{p.customStatus && <p className="text-xs text-ink-soft">{p.customStatus}</p>}</div>
           </li>
         ))}
       </ul>

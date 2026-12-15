@@ -6,7 +6,7 @@ import type { Memory } from "../types";
 import { fmtDay, toDateInput } from "../utils/calendar";
 import { Modal } from "./Modal";
 
-const field = "glass-soft h-11 w-full rounded-xl px-3 text-[15px] outline-none disabled:opacity-60";
+const field = "glass-soft h-11 w-full rounded-xl px-3 text-kz15 outline-none disabled:opacity-60";
 const dateMs = (v: string) => new Date(`${v}T12:00`).getTime();
 
 export function AddMemoryDialog({ collectionId, onClose }: { collectionId?: string; onClose(): void }) {

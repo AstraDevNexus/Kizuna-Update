@@ -282,6 +282,20 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, meId, members]);
 
+  // Tell the others in the open chat when this device takes a screenshot or starts a screen recording (Android only; the OS reports it after the fact).
+  const sendRef = useRef(send); sendRef.current = send; const meNameRef = useRef(""); meNameRef.current = live?.members.find((m) => m.id === meId)?.name ?? "";
+  useEffect(() => {
+    const cap = getPlatform().capture; if (!live || !cap) return;
+    let last = 0;
+    void cap.start((kind) => {
+      const m = window.location.pathname.match(/^\/chats\/([^/]+)/); if (!m) return;
+      const now = Date.now(); if (now - last < 4000) return; last = now;
+      const who = meNameRef.current || "Someone";
+      void sendRef.current(m[1], kind === "screenshot" ? `📸 ${who} took a screenshot.` : `🎥 ${who} started a screen recording.`);
+    }).catch(() => {});
+    return () => { void cap.stop(); };
+  }, [live]);
+
   const retrySend = useCallback((m: Message) => { discardFailed(m.id); void send(m.chatId, m.text, { replyTo: m.replyTo ? ({ id: m.replyTo.id, senderId: m.replyTo.senderId, text: m.replyTo.text } as Message) : undefined }).catch((e) => setError(e instanceof Error ? e.message : "Couldn’t send.")); }, [send, discardFailed]);
 
   const sendFile = useCallback<AppState["sendFile"]>(async (chatId, file, kind, onProgress) => {

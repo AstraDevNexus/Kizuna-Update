@@ -1,3 +1,4 @@
+import { Logo } from "../components/Scenery";
 import { useState } from "react";
 import { Hourglass, MoreVertical, Search, Settings, Users, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -21,7 +22,7 @@ export function MobileHome() {
       <header className="shrink-0 px-5 pb-2 pt-[max(1.25rem,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="font-brand text-[2rem] leading-none">Kizuna</h1>
+            <h1 className="flex items-center gap-2 text-2xl font-semibold leading-none"><Logo size={32} />Kizuna</h1>
             <button onClick={() => nav("/together")} className="mt-1.5 flex items-center gap-2 text-xs text-ink-soft" aria-label="Open Together">
               <span className="flex -space-x-2">{members.slice(0, 4).map((m) => <Avatar key={m.id} size={18} spec={m.avatar} className="ring-2 ring-night-950" />)}</span>
               {online} of {members.length} around

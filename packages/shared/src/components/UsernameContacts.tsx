@@ -10,7 +10,7 @@ import { Avatar } from "./Avatar";
 import { Modal } from "./Modal";
 import { toast } from "./Toast";
 
-const input = "glass-soft h-11 w-full rounded-xl px-3 text-[15px] outline-none";
+const input = "glass-soft h-11 w-full rounded-xl px-3 text-kz15 outline-none";
 type Avail = { state: "idle" } | { state: "checking" } | { state: "mine" } | { state: "free" } | { state: "taken" } | { state: "invalid"; why: string } | { state: "error" };
 
 /** Settings → @username, find a member by exact username, contact requests and contacts. */
@@ -60,7 +60,7 @@ function HandleCard({ uid, current }: { uid: string; current?: string }) {
       <p className="mb-3 text-sm text-ink-soft">A unique name other members can use to find you.</p>
       {!editing && current ? (
         <div className="flex items-center gap-2">
-          <code className="flex-1 truncate rounded-xl bg-night-800/50 px-3 py-2.5 text-[15px]">@{current}</code>
+          <code className="flex-1 truncate rounded-xl bg-night-800/50 px-3 py-2.5 text-kz15">@{current}</code>
           <button type="button" className="flex items-center gap-1.5 rounded-xl border border-lav-400/30 px-3 py-2.5 text-sm" onClick={async () => (await copyText(`@${current}`)) ? toast("Username copied", "success") : toast("Couldn’t copy automatically.", "error")}><Copy className="h-4 w-4" />Copy</button>
           <button type="button" className="rounded-xl border border-lav-400/30 px-3 py-2.5 text-sm" onClick={() => { setEditing(true); setVal(current); }}>Edit</button>
         </div>

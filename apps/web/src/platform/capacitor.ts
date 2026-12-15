@@ -9,6 +9,8 @@ import { setPlatform } from "@kizuna/shared";
 
 const CHANNEL = "messages";
 // Implemented natively in KizunaKeyVaultPlugin.java (registered in MainActivity).
+const Capture = registerPlugin<{ start(): Promise<{ screenshots: boolean; recordings: boolean }>; stop(): Promise<void>; addListener(e: "capture", cb: (d: { kind: "screenshot" | "recording" }) => void): Promise<{ remove(): Promise<void> }> }>("KizunaCapture");
+let captureHandle: { remove(): Promise<void> } | null = null;
 const KeyVault = registerPlugin<{ getKey(): Promise<{ key: string }>; reset(): Promise<void> }>("KizunaKeyVault");
 
 /** Android adapter (Capacitor). Loaded only when running inside the native shell. */
@@ -57,6 +59,10 @@ export async function registerCapacitor() {
 
   setPlatform({
     name: "android",
+    capture: {
+      start: async (cb) => { await captureHandle?.remove().catch(() => {}); captureHandle = await Capture.addListener("capture", (d) => cb(d.kind)); return Capture.start(); },
+      stop: async () => { await captureHandle?.remove().catch(() => {}); captureHandle = null; await Capture.stop().catch(() => {}); },
+    },
     keyVault: {
       label: "Android Keystore",
       getKey: async () => (await KeyVault.getKey()).key,

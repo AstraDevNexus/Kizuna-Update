@@ -4,9 +4,10 @@
 
 /* Themes: RGB triples so Tailwind alpha modifiers work */
 :root, [data-theme="midnight"] {
-  --night-950: 12 10 36; --night-900: 20 16 52; --night-800: 30 24 74; --night-700: 44 36 102;
-  --lav-200: 221 211 255; --lav-300: 196 181 253; --lav-400: 167 139 250; --lav-500: 139 92 246; --lav-600: 124 77 232;
-  --ink: 244 241 255; --ink-soft: 200 192 232; --ink-mute: 148 140 190;
+  /* obsidian black, graphite surfaces, brushed-silver accents */
+  --night-950: 8 8 10; --night-900: 16 16 19; --night-800: 27 27 32; --night-700: 42 42 49;
+  --lav-200: 226 228 234; --lav-300: 201 205 214; --lav-400: 170 175 187; --lav-500: 112 117 132; --lav-600: 84 89 104;
+  --ink: 242 243 246; --ink-soft: 196 199 207; --ink-mute: 150 154 166;
   --ok: 74 222 128; --warn: 251 191 36; --busy: 248 113 113;
   color-scheme: dark;
 }
@@ -16,9 +17,9 @@
   --ink: 250 242 255; --ink-soft: 218 196 236; --ink-mute: 168 140 196;
 }
 [data-theme="day"] {
-  --night-950: 250 246 255; --night-900: 243 236 253; --night-800: 232 222 249; --night-700: 217 203 243;
-  --lav-200: 76 40 150; --lav-300: 98 58 182; --lav-400: 112 70 210; --lav-500: 124 77 232; --lav-600: 106 58 208;
-  --ink: 32 20 64; --ink-soft: 70 52 112; --ink-mute: 112 96 150;
+  --night-950: 247 247 249; --night-900: 240 240 244; --night-800: 228 229 235; --night-700: 212 214 223;
+  --lav-200: 40 42 52; --lav-300: 58 61 74; --lav-400: 82 86 102; --lav-500: 96 101 118; --lav-600: 72 76 92;
+  --ink: 24 24 30; --ink-soft: 64 66 78; --ink-mute: 100 103 116;
   --ok: 22 163 74; --warn: 202 138 4; --busy: 220 38 38;
   color-scheme: light;
 }
@@ -28,16 +29,16 @@ html, body, #root { height: 100%; }
 #root { box-sizing: border-box; padding-bottom: var(--kb, 0px); }
 /* the composer sits above the keyboard, so the phone tab bar and safe-area gap are not needed while it is open */
 html[data-keyboard="open"] { --safe-bottom-off: 1; }
-html { font-size: calc(100% * var(--font-scale, 1)); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-body { @apply bg-night-950 text-ink font-sans antialiased; overscroll-behavior: none; font-family: var(--font-app, Inter, "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Segoe UI", system-ui, sans-serif); }
+html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+body { @apply bg-night-950 text-ink font-sans antialiased; font-size: calc(1rem * var(--font-scale, 1)); overscroll-behavior: none; font-family: var(--font-app, Inter, "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Segoe UI", system-ui, sans-serif); }
 /* chat text: the chat-only font if one is chosen, otherwise whatever the app uses. Missing characters fall back per glyph. */
 .chat-text { line-height: 1.5; overflow-wrap: anywhere; zoom: var(--chat-scale, 1); }
 html[data-chat-font] .chat-text { font-family: var(--font-chat); }
 :focus-visible { outline: 2px solid rgb(var(--lav-300)); outline-offset: 2px; border-radius: 0.75rem; }
 
 @layer components {
-  .glass { @apply bg-night-900/70 backdrop-blur-xl border border-lav-400/15; }
-  .glass-soft { @apply bg-night-800/50 border border-lav-400/10; }
+  .glass { @apply bg-night-900/80 backdrop-blur-md border border-lav-300/10; background-image: linear-gradient(180deg, rgb(255 255 255 / .025), transparent 40%); box-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 8px 28px rgb(0 0 0 / .35); }
+  .glass-soft { @apply bg-night-800/60 border border-lav-300/10; }
   .btn-icon { @apply grid place-items-center h-11 w-11 rounded-full lg:h-10 lg:w-10 text-lav-300 hover:bg-lav-500/15 transition-colors; }
   .scroll-y { @apply overflow-y-auto overscroll-contain; scrollbar-width: thin; scrollbar-color: rgb(var(--lav-500) / .35) transparent; }
 }

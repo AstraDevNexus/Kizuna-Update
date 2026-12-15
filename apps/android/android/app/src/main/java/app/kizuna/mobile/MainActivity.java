@@ -7,7 +7,8 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(KizunaKeyVaultPlugin.class); // must come before super.onCreate
+        registerPlugin(KizunaKeyVaultPlugin.class);
+        registerPlugin(KizunaCapturePlugin.class); // must come before super.onCreate
         super.onCreate(savedInstanceState);
     }
 }

@@ -88,7 +88,7 @@ function Gate() {
     case "demo":
       return (
         <AppProvider>
-          <div role="status" className="pointer-events-none fixed left-1/2 top-1 z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-warn/90 px-3 py-0.5 text-[11px] font-medium text-black">Demo mode · nothing is saved</div>
+          <div role="status" className="pointer-events-none fixed left-1/2 top-1 z-50 -translate-x-1/2 whitespace-nowrap rounded-full bg-warn/90 px-3 py-0.5 text-kz11 font-medium text-black">Demo mode · nothing is saved</div>
           <CalendarProvider><SharedProvider><ReminderBanner /><ConnectionBanner /><BrowserRouter><AppRoutes /></BrowserRouter></SharedProvider></CalendarProvider>
         </AppProvider>
       );

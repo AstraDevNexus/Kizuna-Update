@@ -6,7 +6,7 @@ import { Modal } from "./Modal";
 import { PhotoField } from "./ImagePicker";
 import { cx } from "../utils";
 
-const field = "glass-soft h-11 w-full rounded-xl px-3 text-[15px] outline-none";
+const field = "glass-soft h-11 w-full rounded-xl px-3 text-kz15 outline-none";
 
 export function CreateGroupDialog({ onClose, onCreated }: { onClose(): void; onCreated(chatId: string): void }) {
   const { members, me, createGroup } = useApp();
@@ -26,7 +26,7 @@ export function CreateGroupDialog({ onClose, onCreated }: { onClose(): void; onC
       <form onSubmit={submit} className="space-y-4">
         <PhotoField value={photo} onChange={setPhoto} label="Group picture">{(p) => <Avatar size={72} group photoUrl={p} />}</PhotoField>
         <label className="block text-sm"><span className="mb-1 block text-ink-soft">Group name</span><input value={title} maxLength={60} required autoFocus onChange={(e) => setTitle(e.target.value)} placeholder="Weekend plans" className={field} /></label>
-        <label className="block text-sm"><span className="mb-1 block text-ink-soft">Description <span className="text-ink-mute">(optional)</span></span><textarea value={desc} maxLength={200} rows={2} onChange={(e) => setDesc(e.target.value)} className="glass-soft w-full resize-none rounded-xl px-3 py-2 text-[15px] outline-none" /></label>
+        <label className="block text-sm"><span className="mb-1 block text-ink-soft">Description <span className="text-ink-mute">(optional)</span></span><textarea value={desc} maxLength={200} rows={2} onChange={(e) => setDesc(e.target.value)} className="glass-soft w-full resize-none rounded-xl px-3 py-2 text-kz15 outline-none" /></label>
         <fieldset>
           <legend className="mb-2 text-sm text-ink-soft">Add members</legend>
           {others.length === 0 && <p className="text-sm text-ink-mute">No one else has joined Kizuna yet. Invite someone from Settings first.</p>}

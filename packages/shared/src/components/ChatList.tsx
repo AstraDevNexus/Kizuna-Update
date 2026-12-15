@@ -53,7 +53,8 @@ export function ChatRow({ chat, lastLabel, at, active, onOpen }: { chat: Chat; l
 
 export function ChatList({ activeId, onOpen, showSearch = true, padBottom }: { activeId?: string; onOpen(id: string): void; showSearch?: boolean; padBottom?: boolean }) {
   const [q, setQ] = useState("");
-  const rows = useChatRows(q);
+  const allRows = useChatRows(q); const [kind, setKind] = useState<"all" | "direct" | "group">("all");
+  const rows = kind === "all" ? allRows : allRows.filter((r) => r.chat.kind === kind);
   const { chats } = useApp();
   const [creating, setCreating] = useState(false);
   const noGroups = !q && !chats.some((c) => c.kind === "group");
@@ -69,10 +70,15 @@ export function ChatList({ activeId, onOpen, showSearch = true, padBottom }: { a
           <NewChatButton onOpen={onOpen} />
         </div>
       )}
+      <div role="tablist" aria-label="Filter conversations" className="flex gap-1.5 px-3 pb-2">
+        {([["all", "All"], ["direct", "Direct"], ["group", "Groups"]] as const).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={kind === k} onClick={() => setKind(k)}
+            className={cx("rounded-full border px-3.5 py-1 text-sm transition-colors", kind === k ? "border-lav-300/30 bg-lav-500/25 text-ink" : "border-transparent text-ink-soft hover:bg-lav-500/10")}>{l}</button>))}
+      </div>
       <div className={cx("scroll-y min-h-0 flex-1 px-2", padBottom ? "pb-28" : "pb-3")}>
-        {rows.length === 0 && !noGroups && <p className="p-6 text-center text-sm text-ink-mute">{q ? `No conversations match “${q}”.` : "No conversations yet."}</p>}
+        {rows.length === 0 && (!noGroups || kind === "direct") && <p className="p-6 text-center text-sm text-ink-mute">{q ? `No conversations match “${q}”.` : "No conversations yet."}</p>}
         {rows.map(({ chat, last, lastLabel }) => <ChatRow key={chat.id} chat={chat} at={last?.at} lastLabel={lastLabel} active={chat.id === activeId} onOpen={() => onOpen(chat.id)} />)}
-        {noGroups && <GroupsEmpty compact onCreate={() => setCreating(true)} />}
+        {noGroups && kind !== "direct" && <GroupsEmpty compact onCreate={() => setCreating(true)} />}
       </div>
       {creating && <CreateGroupDialog onClose={() => setCreating(false)} onCreated={onOpen} />}
     </div>
