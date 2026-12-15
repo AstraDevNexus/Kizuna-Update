@@ -30,7 +30,7 @@ export const T = {
 /** Where the emblem sits, as a fraction of the screen height, and the sizes derived from the viewport. */
 export const LAYOUT = { centreY: 0.345 };
 
-/** Emblem geometry in the 640px source image's own coordinate space (fitted to the supplied logo). */
-export const RING = { cx: 388.3 * (640 / 768), cy: 371.5 * (640 / 768), rx: 390.6 * (640 / 768), ry: 122.4 * (640 / 768), rot: -29.07 };
+/** Emblem geometry in the 640px source image's own coordinate space (fitted to the current logo). */
+export const RING = { cx: 324.0, cy: 273.7, rx: 308.1, ry: 133.5, rot: -24.2 }; // re-fitted to the current flower-and-ring logo
 
 export const cssVars = () => Object.fromEntries(Object.entries(T).map(([k, v]) => [`--t-${k}`, `${v}s`])) as Record<string, string>;

@@ -9,7 +9,8 @@ interface Row extends StoredFont { data: ArrayBuffer }
 /** Characters the custom font lacks fall through to these (per glyph), so Marathi/Hindi never show empty boxes. */
 export const FALLBACK_STACK = `"Noto Sans Devanagari","Nirmala UI","Mangal","Kohinoor Devanagari","Noto Sans","Segoe UI",system-ui,sans-serif`;
 const DB = "kizuna-fonts", STORE = "fonts";
-const KEY_APP = "kizuna.font.app", KEY_CHAT = "kizuna.font.chat";
+const KEY_APP = "kizuna.font.app", KEY_CHAT = "kizuna.font.chat", KEY_SCALE = "kizuna.font.scale";
+export const SCALE_MIN = 0.8, SCALE_MAX = 2;
 
 const open = () => new Promise<IDBDatabase>((res, rej) => {
   const r = indexedDB.open(DB, 1);
@@ -68,14 +69,37 @@ export async function removeFont(id: string) {
 }
 
 export const selected = () => { try { return { app: localStorage.getItem(KEY_APP) || null, chat: localStorage.getItem(KEY_CHAT) || null }; } catch { return { app: null, chat: null }; } };
-export function setFont(scope: "app" | "chat", id: string | null, fam?: string) {
-  try { if (id) localStorage.setItem(scope === "app" ? KEY_APP : KEY_CHAT, id); else localStorage.removeItem(scope === "app" ? KEY_APP : KEY_CHAT); } catch { /* storage blocked */ }
-  void applyFonts(fam ? { [id as string]: fam } : undefined);
+/** Text size for the whole app / for chat messages (1 = normal). Script and decorative fonts often have tiny letters, so this is adjustable. */
+export const getScales = (): { app: number; chat: number } => {
+  try { const v = JSON.parse(localStorage.getItem(KEY_SCALE) ?? "{}") as { app?: number; chat?: number }; const ok = (n: unknown) => (typeof n === "number" && n >= SCALE_MIN && n <= SCALE_MAX ? n : 1); return { app: ok(v.app), chat: ok(v.chat) }; } catch { return { app: 1, chat: 1 }; }
+};
+export function setScale(scope: "app" | "chat", v: number) {
+  const n = { ...getScales(), [scope]: Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.round(v * 20) / 20)) };
+  try { localStorage.setItem(KEY_SCALE, JSON.stringify(n)); } catch { /* storage blocked */ }
+  paintScale();
 }
-export const restoreDefaultFonts = () => { setFont("app", null); setFont("chat", null); };
+function paintScale() {
+  const r = document.documentElement, s = getScales(), sel = selected();
+  // a size only applies while a custom font is in use for that scope
+  r.style.setProperty("--font-scale", String(sel.app ? s.app : 1)); r.style.setProperty("--chat-scale", String(sel.chat ? s.chat : 1));
+}
+/** How much bigger a font must be to look as large as the normal one: compares the height of a lower-case "x" (clamped to 1–1.6). */
+export function suggestScale(family: string): number {
+  try {
+    const c = document.createElement("canvas").getContext("2d"); if (!c) return 1; const h = (f: string) => { c.font = `100px ${f}`; return c.measureText("xaeo").actualBoundingBoxAscent || 0; };
+    const mine = h(`"${family}"`), base = h("system-ui, sans-serif"); if (!mine || !base) return 1;
+    return Math.min(1.6, Math.max(1, Math.round((base / mine) * 20) / 20));
+  } catch { return 1; }
+}
+export function setFont(scope: "app" | "chat", id: string | null, family?: string) {
+  try { if (id) localStorage.setItem(scope === "app" ? KEY_APP : KEY_CHAT, id); else localStorage.removeItem(scope === "app" ? KEY_APP : KEY_CHAT); } catch { /* storage blocked */ }
+  if (id && family) { const s = suggestScale(family); if (s > 1) setScale(scope, s); else setScale(scope, 1); }
+  void applyFonts();
+}
+export const restoreDefaultFonts = () => { setFont("app", null); setFont("chat", null); try { localStorage.removeItem(KEY_SCALE); } catch { /* ignore */ } paintScale(); };
 
 /** Applies the saved choices to the page. If a saved font can't load, the default font is used (nothing breaks). */
-export async function applyFonts(_hint?: Record<string, string>) {
+export async function applyFonts() {
   const root = document.documentElement; const sel = selected();
   const rows = (sel.app || sel.chat) ? await tx<Row[]>("readonly", (s) => s.getAll()).catch(() => [] as Row[]) : [];
   const stack = async (id: string | null) => {
@@ -83,6 +107,7 @@ export async function applyFonts(_hint?: Record<string, string>) {
     try { await register(r); return `"${r.family}",${FALLBACK_STACK}`; } catch { return null; }
   };
   const app = await stack(sel.app), chat = await stack(sel.chat);
+  paintScale();
   if (app) root.style.setProperty("--font-app", app); else root.style.removeProperty("--font-app");
   if (chat) { root.style.setProperty("--font-chat", chat); root.dataset.chatFont = "1"; } else { root.style.removeProperty("--font-chat"); delete root.dataset.chatFont; }
 }
