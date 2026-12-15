@@ -1,0 +1,8 @@
+{
+  "version": "1.0.4",
+  "name": "Kizuna 1.0.4",
+  "notes": "New loading-screen logo, working desktop update link, and a text-size control for custom fonts.",
+  "page": "https://github.com/AstraDevNexus/Kizuna-Update/releases/tag/v1.0.4",
+  "android": "https://github.com/AstraDevNexus/Kizuna-Update/releases/download/v1.0.4/Kizuna-1.0.4.apk",
+  "desktop": "https://github.com/AstraDevNexus/Kizuna-Update/releases/download/v1.0.4/Kizuna_1.0.4_x64-setup.exe"
+}
