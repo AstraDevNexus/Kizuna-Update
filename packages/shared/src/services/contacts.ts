@@ -1,4 +1,4 @@
-import { sendPush } from "./push";
+import { sendPushReliably } from "./push";
 import { collection, deleteDoc, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch, type Unsubscribe } from "firebase/firestore";
 import { fb } from "./firebase";
 
@@ -40,7 +40,7 @@ export async function sendRequest(me: string, to: string) {
   const id = pairId(me, to); const ref = doc(fb().db, "contacts", id);
   if ((await getDoc(ref)).exists()) throw new Error("There’s already a request or contact with this person.");
   await setDoc(ref, { users: [me, to], from: me, to, status: "pending", createdAt: serverTimestamp() });
-  void sendPush({ type: "contact", toUid: to });
+  void sendPushReliably({ type: "contact", toUid: to });
 }
 export const respondToRequest = (id: string, status: "accepted" | "declined") => updateDoc(doc(fb().db, "contacts", id), { status });
 export const removeContact = (id: string) => deleteDoc(doc(fb().db, "contacts", id));

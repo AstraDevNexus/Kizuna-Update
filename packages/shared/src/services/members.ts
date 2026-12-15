@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from "./legal";
 import {
   collection, deleteDoc, doc, getDoc, getDocFromServer, increment, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch, type Unsubscribe,
 } from "firebase/firestore";
@@ -42,7 +43,7 @@ export async function getMyInvite(email: string): Promise<Invite | null> {
 export async function claimInvite(uid: string, email: string, username: string, avatar: AvatarSpec, role: Role) {
   const { db } = fb();
   const b = writeBatch(db);
-  b.set(doc(db, "members", uid), { username: username.trim(), role, avatar, createdAt: serverTimestamp() });
+  b.set(doc(db, "members", uid), { username: username.trim(), role, avatar, createdAt: serverTimestamp(), termsVersion: TERMS_VERSION, termsAt: serverTimestamp() });
   b.update(doc(db, "meta", "roster"), { count: increment(1) });
   b.set(doc(db, "private", uid), { email: email.toLowerCase() });
   b.delete(doc(db, "invites", email.toLowerCase()));

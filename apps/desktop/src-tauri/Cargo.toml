@@ -1,6 +1,6 @@
 [package]
 name = "kizuna"
-version = "1.0.2"
+version = "1.0.3"
 description = "Kizuna — private hangout"
 edition = "2021"
 rust-version = "1.77"

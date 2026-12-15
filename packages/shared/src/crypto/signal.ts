@@ -91,7 +91,7 @@ export class E2EEDevice {
   /** Numeric safety number two people can compare out loud or by QR. Symmetric: both sides compute the same digits. */
   async safetyNumber(remoteUid: string, remoteIdentityKeyB64: string): Promise<string> {
     const mine = (await this.store.getIdentityKeyPair())!;
-    return new FingerprintGenerator(5200).createFor(this.uid, mine.pubKey, remoteUid, toAB(unb64(remoteIdentityKeyB64)));
+    return numericFingerprint(this.uid, mine.pubKey, remoteUid, toAB(unb64(remoteIdentityKeyB64)));
   }
 
   /** Encrypt for one remote device. Pass its bundle when no session exists yet. Returns "<type>.<base64>". */
@@ -125,3 +125,23 @@ export class E2EEDevice {
 
 export const sealJson = (o: unknown) => utf8(JSON.stringify(o));
 export const openJson = <T>(u: Uint8Array): T => JSON.parse(unutf8(u)) as T;
+
+
+/**
+ * Same digits as the library's FingerprintGenerator(5200), but hashed with the platform's native SHA-512.
+ * The library's bundled pure-JS hash needs ~10,000 rounds and took tens of seconds in a browser (the screen looked stuck).
+ */
+async function numericFingerprint(localId: string, localKey: ArrayBuffer, remoteId: string, remoteKey: ArrayBuffer): Promise<string> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return new FingerprintGenerator(5200).createFor(localId, localKey, remoteId, remoteKey);
+  const one = async (id: string, key: ArrayBuffer) => {
+    const k = new Uint8Array(key), idb = new Uint8Array(id.length); for (let i = 0; i < id.length; i++) idb[i] = id.charCodeAt(i) & 0xff; // library uses a binary string
+    const first = new Uint8Array(2 + k.length + idb.length); first.set(k, 2); first.set(idb, 2 + k.length); // version 0 (uint16 LE) + key + id
+    let h = new Uint8Array(await subtle.digest("SHA-512", concat(first, k)));
+    for (let i = 1; i < 5200; i++) h = new Uint8Array(await subtle.digest("SHA-512", concat(h, k)));
+    let out = ""; for (const o of [0, 5, 10, 15, 20, 25]) out += String((((h[o] * 2 ** 32) + h[o + 1] * 2 ** 24 + h[o + 2] * 2 ** 16 + h[o + 3] * 2 ** 8 + h[o + 4]) % 100000)).padStart(5, "0");
+    return out;
+  };
+  return [await one(localId, localKey), await one(remoteId, remoteKey)].sort().join("");
+}
+const concat = (a: Uint8Array, b: Uint8Array) => { const r = new Uint8Array(a.length + b.length); r.set(a, 0); r.set(b, a.length); return r; };

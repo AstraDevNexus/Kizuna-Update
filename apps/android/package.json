@@ -1,6 +1,6 @@
 {
   "name": "@kizuna/android",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "scripts": {
     "sync": "npm run build -w @kizuna/web && cap sync android",

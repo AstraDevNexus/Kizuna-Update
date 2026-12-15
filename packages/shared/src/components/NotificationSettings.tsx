@@ -85,6 +85,8 @@ export function NotificationSettings() {
           <Switch label="Direct messages" on={prefs.messages} disabled={!prefs.enabled} onChange={(v) => save({ messages: v })} />
           <Switch label="Group messages" on={prefs.groups} disabled={!prefs.enabled} onChange={(v) => save({ groups: v })} />
           <Switch label="Contact requests" on={prefs.contacts} disabled={!prefs.enabled} onChange={(v) => save({ contacts: v })} />
+          <Switch label="Mentions & group invitations" hint="@yourname in a group (not in encrypted chats), and being added to a group" on={prefs.mentions} disabled={!prefs.enabled} onChange={(v) => save({ mentions: v })} />
+          {plat.name === "android" && <p className="mt-2 rounded-lg bg-black/20 p-3 text-xs text-ink-mute">Late or missing alerts? Android may be restricting Kizuna to save battery. Open Android Settings → Apps → Kizuna → Battery and choose “Unrestricted”, and keep Notifications allowed. Android can’t guarantee instant delivery when Battery Saver or Data Saver is strict.</p>}
         </div>)}
       <label className="my-3 block text-sm"><span className="mb-1 block text-ink-soft">What notifications reveal</span>
         <select value={prefs.preview} onChange={(e) => save({ preview: e.target.value as "hidden" | "sender" | "full" })} className="glass-soft h-11 w-full rounded-xl px-3 outline-none">

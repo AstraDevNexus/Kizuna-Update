@@ -16,6 +16,24 @@ export async function registerCapacitor() {
   // Lock-screen privacy: "private" visibility hides content on the lock screen.
   try { await LocalNotifications.createChannel({ id: CHANNEL, name: "Messages", description: "New message alerts", importance: 4, visibility: 0, vibration: true }); } catch { /* channel may already exist */ }
 
+  // One long-lived pair of listeners (adding new ones on every register() would pile up duplicates).
+  type RegResult = { ok: true; token: string; platform: "android" } | { ok: false; message: string };
+  let regWaiter: ((r: RegResult) => void) | null = null;
+  const tokenSubs = new Set<(t: string) => void>();
+  void PushNotifications.addListener("registration", (t) => { if (regWaiter) { const w = regWaiter; regWaiter = null; w({ ok: true, token: t.value, platform: "android" }); } else tokenSubs.forEach((f) => f(t.value)); });
+  void PushNotifications.addListener("registrationError", (err) => { if (regWaiter) { const w = regWaiter; regWaiter = null; w({ ok: false, message: `Android couldn’t register for push${err.error ? `: ${err.error}` : "."} This build may be missing google-services.json, or Google Play services is unavailable.` }); } });
+
+  /** One channel per chosen tone (+ vibration): its sound is a bundled file in res/raw. Channels no longer in use are removed. */
+  const syncChannels = async (s: { on: boolean; vib: boolean; tones: string[] }) => {
+    const wanted = new Map<string, { tone: string }>();
+    for (const t of new Set(s.on ? s.tones : ["none"])) wanted.set(`k_${t}_${s.vib ? "v" : "n"}`, { tone: t });
+    try { const have = (await PushNotifications.listChannels()).channels; for (const c of have) if (c.id.startsWith("k_") && !wanted.has(c.id)) await PushNotifications.deleteChannel({ id: c.id }); } catch { /* listing is best-effort */ }
+    for (const [id, { tone }] of wanted) {
+      const label = ({ chime: "Chime", pop: "Pop", bell: "Bell", drop: "Water drop", soft: "Soft", none: "Silent" } as Record<string, string>)[tone] ?? tone;
+      try { await PushNotifications.createChannel({ id, name: `Messages · ${label}${s.vib ? "" : " (no vibration)"}`, description: "New message alerts", importance: tone === "none" ? 2 : 4, visibility: 0, vibration: s.vib && tone !== "none", ...(tone === "none" ? {} : { sound: `kz_${tone}` }) }); } catch { /* exists */ }
+    }
+  };
+
   let tap: ((path: string) => void) | null = null;
   let pending: string | null = null; // a tap that launched the app before the router was ready
   void LocalNotifications.addListener("localNotificationActionPerformed", (e) => {
@@ -54,9 +72,8 @@ export async function registerCapacitor() {
           if (p.receive !== "granted") return { ok: false as const, message: "Notifications are blocked for Kizuna. Open Android Settings › Apps › Kizuna › Notifications and allow them." };
           try { await PushNotifications.createChannel({ id: CHANNEL, name: "Messages", description: "New message alerts", importance: 4, visibility: 0, vibration: true }); } catch { /* exists */ }
           return await new Promise<{ ok: true; token: string; platform: "android" } | { ok: false; message: string }>((resolve) => {
-            const timer = setTimeout(() => resolve({ ok: false, message: "Android didn’t return a push token. Check your internet connection and that this build includes google-services.json." }), 20000);
-            void PushNotifications.addListener("registration", (t) => { clearTimeout(timer); resolve({ ok: true, token: t.value, platform: "android" }); });
-            void PushNotifications.addListener("registrationError", (err) => { clearTimeout(timer); resolve({ ok: false, message: `Android couldn’t register for push${err.error ? `: ${err.error}` : "."} This build may be missing google-services.json.` }); });
+            const timer = setTimeout(() => { regWaiter = null; resolve({ ok: false, message: "Android didn’t return a push token. Check your internet connection and that this build includes google-services.json." }); }, 20000);
+            regWaiter = (r) => { clearTimeout(timer); resolve(r); };
             void PushNotifications.register();
           });
         } catch (err) { return { ok: false as const, message: err instanceof Error ? err.message : "Couldn’t register for push." }; }
@@ -65,6 +82,8 @@ export async function registerCapacitor() {
         const h = PushNotifications.addListener("pushNotificationReceived", (n) => cb((n.data ?? {}) as Record<string, string>));
         return () => { void h.then((x) => x.remove()); };
       },
+      onToken: (cb) => { tokenSubs.add(cb); return () => { tokenSubs.delete(cb); }; },
+      syncChannels,
       unregister: async () => { try { await PushNotifications.unregister(); } catch { /* ignore */ } },
     },
     prepareNotifications: async () => { try { await ensurePermission(); } catch { /* ignore */ } },

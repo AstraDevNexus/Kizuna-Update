@@ -5,9 +5,11 @@ import { encryptFile } from "../crypto/files";
 import * as chatSvc from "../services/chat";
 import { isPresenceConfigured } from "../services/firebase";
 import { getPlatform } from "../services/platform";
-import { DEFAULT_PREFS, loadPrefs, refreshPush, savePrefs, thisDeviceToken, type NotifPrefs } from "../services/push";
+import { DEFAULT_PREFS, announceInvite, loadPrefs, refreshPush, savePrefs, thisDeviceToken, watchTokenRefresh, type NotifPrefs } from "../services/push";
 import { startPresence, watchPresence, type PresenceEntry } from "../services/presence";
 import { compressImage, uploadToCloudinary, validateFile } from "../services/uploads";
+import { notifySound } from "../services/sounds";
+import { watchContacts } from "../services/contacts";
 import { removeMember as removeMemberSvc, setMemberRole as setMemberRoleSvc } from "../services/members";
 
 export interface LiveSession { meId: string; isOwner: boolean; members: Member[] }
@@ -49,6 +51,8 @@ interface AppState {
   pin(m: Message): Promise<void>;
   unpin(m: Message): Promise<void>;
   markRead(chatId: string): void;
+  /** send again a message that failed / remove it */ retrySend(m: Message): void; discardFailed(id: string): void;
+  /** more history exists above what is loaded */ hasOlder: boolean; loadOlder(): void;
   togglePin(chatId: string): void;
   openDirect(memberId: string): string;
   memberById(id: string): Member | undefined;
@@ -79,7 +83,7 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
   const [customStatus, setCustomStatus] = usePersisted<string>("kizuna.custom", "");
   const [ghost, setGhost] = usePersisted<boolean>("kizuna.ghost", false);
   const [notifyPreview, setNotifyPreviewLocal] = usePersisted<PreviewMode>("kizuna.preview", "hidden");
-  const [prefs, setPrefs] = useState<NotifPrefs>(DEFAULT_PREFS);
+  const [prefs, setPrefs] = useState<NotifPrefs>(DEFAULT_PREFS); const prefsRef = useRef(prefs); prefsRef.current = prefs;
   const [focus, setFocusP] = usePersisted<Focus | null>("kizuna.focus", null);
   const [pins, setPins] = usePersisted<string[]>("kizuna.pins", []);
   const [error, setError] = useState("");
@@ -132,18 +136,23 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
   }, [live, liveChats, optimistic, demoChatsState, members, pins]);
   const chatsRef = useRef(chats); chatsRef.current = chats;
 
-  // ---- messages: the whole conversation, in real time (no "load more") ----
+  // ---- messages: the newest page in real time; scrolling up loads older ones ----
+  const [pageSize, setPageSize] = useState(chatSvc.PAGE);
+  useEffect(() => { setPageSize(chatSvc.PAGE); }, [active]);
   useEffect(() => {
-    setLiveMsgs([]);
-    if (!live || !active) return;
-    return chatSvc.watchAll(active, setLiveMsgs, () => setError("Couldn't load messages. Check your connection."), meId);
-  }, [live, active]);
+    if (!live || !active) { setLiveMsgs([]); return; }
+    return chatSvc.watchAll(active, setLiveMsgs, () => setError("Couldn't load messages. Check your connection."), meId, pageSize);
+  }, [live, active, pageSize]);
+  const hasOlder = !!live && liveMsgs.length >= pageSize;
+  const discardFailed = useCallback((id: string) => setFailed((f) => f.filter((x) => x.id !== id)), []);
+  const loadOlder = useCallback(() => setPageSize((n) => n + chatSvc.PAGE), []);
 
   // Expired, un-saved messages vanish from view immediately; the sweep below removes them from the database.
   const gone = (m: Message) => !!m.expiresAt && !m.kept && m.expiresAt <= now;
-  const messages = useMemo(() => (live ? liveMsgs.filter((m) => m.chatId === active) : demoMsgs).filter((m) => !gone(m)),
+  const [failed, setFailed] = useState<Message[]>([]);
+  const messages = useMemo(() => [...(live ? liveMsgs.filter((m) => m.chatId === active) : demoMsgs).filter((m) => !gone(m)), ...failed.filter((f) => f.chatId === active)],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [live, liveMsgs, active, demoMsgs, now]);
+    [live, liveMsgs, active, demoMsgs, now, failed]);
   useEffect(() => { if (!live) setDemoMsgs((ms) => (ms.some(gone) ? ms.filter((m) => !gone(m)) : ms)); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, now]);
 
@@ -173,9 +182,17 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
     if (!live) return; let dead = false;
     void loadPrefs(meId).then((p) => { if (!dead) { setPrefs(p); setNotifyPreviewLocal(p.preview); } }).catch(() => {});
     void refreshPush(meId);
-    return () => { dead = true; };
+    const offToken = watchTokenRefresh(meId);
+    return () => { dead = true; offToken(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, meId]);
+  // Android: keep the notification channels (closed-app sound/vibration) in step with the chosen sounds.
+  const soundKey = JSON.stringify(prefs.sound ?? null);
+  useEffect(() => {
+    const s = prefs.sound; const push = getPlatform().push; if (!live || !s || !push?.syncChannels) return;
+    void push.syncChannels({ on: s.on, vib: s.vib, tones: [s.direct, s.group, s.request, s.mention] });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, soundKey]);
   const updatePrefs = useCallback(async (patch: Partial<NotifPrefs>) => {
     const next = { ...prefs, ...patch }; setPrefs(next); if (patch.preview) setNotifyPreviewLocal(patch.preview);
     if (live) await savePrefs(meId, next);
@@ -183,6 +200,39 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
   const setNotifyPreview = useCallback((p: PreviewMode) => { void updatePrefs({ preview: p }).catch(() => {}); }, [updatePrefs]);
   const isMuted = useCallback((chatId: string) => prefs.muted[chatId] === true, [prefs.muted]);
   const toggleMute = useCallback((chatId: string) => updatePrefs({ muted: { ...prefs.muted, [chatId]: !(prefs.muted[chatId] === true) } }), [prefs.muted, updatePrefs]);
+
+  // ---- I was added to a group while the app is open ----
+  const knownChats = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!live) { knownChats.current = null; return; }
+    const ids = new Set(liveChats.map((c) => c.id));
+    if (knownChats.current && !document.hidden && prefs.enabled && prefs.mentions !== false && liveChats.some((c) => c.kind === "group" && c.ownerId !== meId && !knownChats.current!.has(c.id))) notifySound("mention");
+    if (liveChats.length || knownChats.current) knownChats.current = ids;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, liveChats]);
+
+  // ---- a new contact request arrives while the app is open: play the "requests" sound ----
+  useEffect(() => {
+    if (!live || !meId) return;
+    let known: Set<string> | null = null;
+    return watchContacts(meId, (cs) => {
+      const now = new Set(cs.filter((c) => c.status === "pending" && c.to === meId).map((c) => c.id));
+      if (known && !document.hidden && [...now].some((id) => !known!.has(id)) && prefsRef.current.enabled) notifySound("request");
+      known = now;
+    });
+  }, [live, meId]);
+
+  // ---- delivery receipts: tell the sender this device has received their latest message ----
+  const deliveredSent = useRef<Record<string, number>>({});
+  useEffect(() => {
+    if (!live) return;
+    for (const c of liveChats) {
+      const lm = c.lastMessage; if (!lm || lm.senderId === meId || !lm.at) continue;
+      if (lm.at <= Math.max(deliveredSent.current[c.id] ?? 0, c.deliveredAt?.[meId] ?? 0)) continue;
+      deliveredSent.current[c.id] = lm.at; // one small write per new message
+      chatSvc.markChatDelivered(c.id, meId, lm.at).catch(() => { deliveredSent.current[c.id] = 0; });
+    }
+  }, [live, liveChats, meId]);
 
   // ---- native notifications for new messages (privacy-friendly previews) ----
   useEffect(() => {
@@ -192,9 +242,15 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
       const prev = seenAt.current[c.id] ?? 0;
       if (lm.at <= Math.max(prev, startedAt.current)) { seenAt.current[c.id] = Math.max(prev, lm.at); continue; }
       seenAt.current[c.id] = lm.at;
-      if (lm.senderId === meId || (!document.hidden && activeRef.current === c.id)) continue;
+      if (lm.senderId === meId) continue;
+      const wanted = prefs.enabled && prefs.muted[c.id] !== true && (c.kind === "group" || c.legacyAll ? prefs.groups : prefs.messages);
+      // On screen: play the chosen sound (no system banner). In the background the system push / banner takes over.
+      const handle = memberById(meId); const text = lm.text ?? "";
+      const mentioned = !c.e2ee && (c.kind === "group" || c.legacyAll) && prefs.mentions !== false && !!handle && [handle.name].some((n) => !!n && n.length >= 2 && new RegExp(`(^|\\s)@${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`, "i").test(text));
+      if ((wanted || (mentioned && prefs.enabled && prefs.muted[c.id] !== true)) && !document.hidden) notifySound(mentioned ? "mention" : c.kind === "group" || c.legacyAll ? "group" : "direct");
+      if (!document.hidden && activeRef.current === c.id) continue;
       // Respect the person's choices, and don't double up when this device already receives remote push.
-      if (!prefs.enabled || prefs.muted[c.id] === true || (c.kind === "group" || c.legacyAll ? !prefs.groups : !prefs.messages) || thisDeviceToken()) continue;
+      if (!wanted || thisDeviceToken()) continue;
       const who = members.find((m) => m.id === lm.senderId)?.name ?? "Someone";
       getPlatform().notify?.("Kizuna", notifyPreview === "full" ? `${who}: ${lm.text}` : notifyPreview === "sender" ? `${who} sent a message` : "New message", { path: `/chats/${c.id}` });
     }
@@ -210,10 +266,23 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
     const expiresAfter = chat.disappearAfter || undefined;
     if (!live) { setDemoMsgs((ms) => [...ms, { id: crypto.randomUUID(), chatId, senderId: meId, text: clean, at: Date.now(), replyTo, expiresAt: expiresAfter ? Date.now() + expiresAfter * 1000 : undefined }]); return; }
     await pendingCreate.current.get(chatId);
-    const r = await chatSvc.sendMessage(chatId, meId, othersOf(chat), clean, { replyTo, expiresAfter, ...(chat.e2ee ? { encryptFor: { id: chat.id, memberIds: chat.memberIds } } : {}) });
+    let r: Awaited<ReturnType<typeof chatSvc.sendMessage>> | undefined;
+    // Brief network hiccups are retried automatically (1 s, 3 s). Anything else keeps the text as a "Not sent" bubble with Retry.
+    for (let attempt = 0; ; attempt++) {
+      try { r = await chatSvc.sendMessage(chatId, meId, othersOf(chat), clean, { replyTo, expiresAfter, ...(chat.e2ee ? { encryptFor: { id: chat.id, memberIds: chat.memberIds } } : {}) }); break; }
+      catch (e) {
+        const code = (e as { code?: string }).code ?? "";
+        if (attempt < 2 && ["unavailable", "deadline-exceeded", "aborted", "resource-exhausted"].includes(code)) { await new Promise((ok) => setTimeout(ok, attempt === 0 ? 1000 : 3000)); continue; }
+        const why = e instanceof Error && !("code" in e) ? e.message : code === "permission-denied" ? "The server refused it. Check the latest rules are deployed." : "Couldn’t reach the server.";
+        setFailed((f) => [...f, { id: `failed-${crypto.randomUUID()}`, chatId, senderId: meId, text: clean, at: Date.now(), replyTo, failed: true, failReason: why }]);
+        return;
+      }
+    }
     if (r?.skipped) setError(`Sent. ${r.skipped} device${r.skipped === 1 ? "" : "s"} in this chat aren’t verified, so ${r.skipped === 1 ? "it" : "they"} can’t read it. Verify in Settings → Encryption & devices.`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, meId, members]);
+
+  const retrySend = useCallback((m: Message) => { discardFailed(m.id); void send(m.chatId, m.text, { replyTo: m.replyTo ? ({ id: m.replyTo.id, senderId: m.replyTo.senderId, text: m.replyTo.text } as Message) : undefined }).catch((e) => setError(e instanceof Error ? e.message : "Couldn’t send.")); }, [send, discardFailed]);
 
   const sendFile = useCallback<AppState["sendFile"]>(async (chatId, file, kind, onProgress) => {
     validateFile(file, kind);
@@ -320,13 +389,13 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
     if (!ids.length) throw new Error("Pick at least one member to add.");
     if (ids.length + 1 > chatSvc.MAX_GROUP_MEMBERS) throw new Error(`A group can have up to ${chatSvc.MAX_GROUP_MEMBERS} people.`);
     const photoUrl = p.photo ? await uploadGroupPhoto(p.photo, p.onProgress) : undefined;
-    if (live) return chatSvc.createGroup({ title, description: p.description, photoUrl, ownerId: meId, memberIds: ids });
+    if (live) { const id = await chatSvc.createGroup({ title, description: p.description, photoUrl, ownerId: meId, memberIds: ids }); announceInvite(id, ids); return id; }
     const id = `grp-${crypto.randomUUID().slice(0, 8)}`;
     setDemoChats((cs) => [...cs, { id, kind: "group", title, description: p.description?.trim() || undefined, photoUrl, ownerId: meId, memberIds: [meId, ...ids], unread: 0 }]);
     return id;
   }, [live, meId, uploadGroupPhoto]);
   const setGroupMembers = useCallback<AppState["setGroupMembers"]>(async (chatId, ids) => {
-    if (live) return chatSvc.setGroupMembers(chatId, ids);
+    if (live) { const before = chatsRef.current.find((x) => x.id === chatId)?.memberIds ?? []; await chatSvc.setGroupMembers(chatId, ids); announceInvite(chatId, ids.filter((u) => u !== meId && !before.includes(u))); return; }
     setDemoChats((cs) => cs.map((c) => (c.id === chatId ? { ...c, memberIds: ids } : c)));
   }, [live]);
   const leaveGroup = useCallback<AppState["leaveGroup"]>(async (chatId) => {
@@ -403,10 +472,10 @@ export function AppProvider({ children, live }: { children: ReactNode; live?: Li
     isLive: !!live, me: members.find((m) => m.id === meId) ?? members[0], members, chats, messages, theme, setTheme, setMyStatus,
     customStatus, setCustomStatus, ghost, setGhost, presenceOk, notifyPreview, setNotifyPreview, prefs, updatePrefs, isMuted, toggleMute, focus, startFocus, endFocus,
     error, clearError: () => setError(""),
-    send, sendFile, sendGif, edit, remove, react, updateGroup, createGroup, setGroupMembers, leaveGroup, deleteGroup, setMemberRole, removeMember, pin, unpin, markRead, togglePin, openDirect, memberById,
+    send, sendFile, sendGif, edit, remove, react, updateGroup, createGroup, setGroupMembers, leaveGroup, deleteGroup, setMemberRole, removeMember, pin, unpin, markRead, hasOlder, loadOlder, retrySend, discardFailed, togglePin, openDirect, memberById,
     setActiveChat: setActive, now, keep, unkeep, setDisappear, canSetTimer,
   }), [live, members, meId, chats, messages, theme, setTheme, setMyStatus, customStatus, setCustomStatus, ghost, setGhost, presenceOk, notifyPreview, setNotifyPreview, prefs, updatePrefs, isMuted, toggleMute, focus, startFocus, endFocus, error,
-       send, sendFile, sendGif, edit, remove, react, updateGroup, createGroup, setGroupMembers, leaveGroup, deleteGroup, setMemberRole, removeMember, pin, unpin, markRead, togglePin, openDirect, memberById, now, keep, unkeep, setDisappear, canSetTimer]);
+       send, sendFile, sendGif, edit, remove, react, updateGroup, createGroup, setGroupMembers, leaveGroup, deleteGroup, setMemberRole, removeMember, pin, unpin, markRead, hasOlder, loadOlder, retrySend, discardFailed, togglePin, openDirect, memberById, now, keep, unkeep, setDisappear, canSetTimer]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

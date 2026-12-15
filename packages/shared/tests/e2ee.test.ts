@@ -291,3 +291,12 @@ test("review fixes: changed device keys are detected, backups skip sessions and 
   const relabelled = await decryptMessage("c9", "mm1", "carol", sent.senderDeviceId, sent.enc, "bob"); // server now claims carol sent it
   assert.ok(!relabelled.ok, "a relabelled sender is not served from the cache");
 });
+
+test("safety number is computed natively and equals the library's reference value", async () => {
+  const { FingerprintGenerator } = await import("@privacyresearch/libsignal-protocol-typescript");
+  const { a, bb } = await pair(); const key = unb64(bb.identityKey);
+  const mine = (await (a.d as unknown as { store: { getIdentityKeyPair(): Promise<{ pubKey: ArrayBuffer }> } }).store.getIdentityKeyPair());
+  const t0 = Date.now(); const fast = await a.d.safetyNumber("bob", bb.identityKey); const ms = Date.now() - t0;
+  const ref = await new FingerprintGenerator(5200).createFor("alice", mine.pubKey, "bob", key.buffer.slice(key.byteOffset, key.byteOffset + key.byteLength) as ArrayBuffer);
+  assert.equal(fast, ref); assert.equal(fast.length, 60); assert.ok(ms < 5000, "took " + ms + "ms");
+});

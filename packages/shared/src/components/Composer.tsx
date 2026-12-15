@@ -26,6 +26,8 @@ export function Composer({ chatId, pickRef, reply, edit, onClear }: Props) {
   if (pickRef) pickRef.current = () => fileIn.current?.click();
   useEffect(() => { if (edit) { setText(edit.text); area.current?.focus(); } }, [edit]);
   useEffect(() => { if (reply) area.current?.focus(); }, [reply]);
+  // grow with the text up to the max height, then scroll inside the box
+  useEffect(() => { const a = area.current; if (!a) return; a.style.height = "auto"; a.style.height = `${Math.min(a.scrollHeight, 128)}px`; }, [text]);
 
   // Typing indicator: announce while typing, stop after a pause, on send, when leaving the chat, or in ghost mode.
   const stopTyping = () => { window.clearTimeout(typingTimer.current); if (lastPing.current) { setTyping(chatId, me.id, false); lastPing.current = 0; } };
@@ -77,9 +79,9 @@ export function Composer({ chatId, pickRef, reply, edit, onClear }: Props) {
       <div className="glass flex items-end gap-1 rounded-[1.75rem] p-1.5">
         {/* On phones the + folds away once you start typing so the text box gets the whole row (hold Send to schedule). */}
         <button className={`btn-icon shrink-0 ${typing && !panel ? "max-md:hidden" : ""}`} aria-label="Add attachment, GIF, emoji or schedule" aria-haspopup="menu" aria-expanded={panel !== null} disabled={busy || !!edit} onClick={() => setPanel((p) => (p ? null : "menu"))}><Plus className={`h-5 w-5 transition-transform ${panel ? "rotate-45" : ""}`} /></button>
-        <textarea ref={area} value={text} rows={1} maxLength={4000} onChange={(e) => typed(e.target.value)} onBlur={stopTyping} aria-label="Type a message" placeholder="Message"
+        <textarea ref={area} value={text} rows={1} maxLength={4000} onChange={(e) => typed(e.target.value)} onBlur={stopTyping} aria-label="Type a message" placeholder="Message" enterKeyHint="send" autoCapitalize="sentences"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } else if (e.key === "Escape" && (reply || edit)) cancel(); }}
-          className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-[15px] outline-none placeholder:text-ink-mute" />
+          className="chat-text max-h-32 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1 py-2.5 text-[15px] outline-none placeholder:text-ink-mute" />
         <button onClick={() => { if (held.current) { held.current = false; return; } submit(); }} disabled={!text.trim()} aria-label={edit ? "Save edit" : "Send message"}
           title={edit || encrypted ? undefined : "Hold to schedule"} onContextMenu={(e) => e.preventDefault()}
           onPointerDown={() => { if (edit || !text.trim()) return; held.current = false; if (encrypted) return; holdTimer.current = window.setTimeout(() => { held.current = true; setPanel("sched"); }, 500); }}

@@ -35,6 +35,10 @@ export interface PushAdapter {
   unregister(): Promise<void>;
   /** Fires when a push arrives while Kizuna is in the foreground (used to prove a test push really reached this device). */
   onReceive(cb: (data: Record<string, string>) => void): () => void;
+  /** The push token changed (Android rotates them). Not every platform reports this. */
+  onToken?(cb: (token: string) => void): () => void;
+  /** Android: make the notification channels (sound/vibration) match the person's choices. */
+  syncChannels?(s: { on: boolean; vib: boolean; tones: string[] }): Promise<void>;
 }
 export type SaveResult = { ok: true; where?: string } | { ok: false; cancelled?: boolean; message: string };
 export type NotifyPermission = "granted" | "denied" | "prompt" | "unsupported";

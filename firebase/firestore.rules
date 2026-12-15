@@ -45,7 +45,8 @@ service cloud.firestore {
         && request.auth.uid == uid
         && !exists(memberPath(uid))
         && exists(invitePath())
-        && request.resource.data.keys().hasOnly(['username', 'role', 'avatar', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['username', 'role', 'avatar', 'createdAt', 'termsVersion', 'termsAt'])
+        && (!('termsVersion' in request.resource.data) || (request.resource.data.termsVersion is int && request.resource.data.termsAt == request.time))
         && request.resource.data.role == get(invitePath()).data.role
         // invitations expire after 30 days (the owner can send a fresh one)
         && request.time < get(invitePath()).data.createdAt + duration.value(30, 'd')
@@ -188,7 +189,15 @@ service cloud.firestore {
     match /notifPrefs/{uid} {
       allow read: if isMember() && request.auth.uid == uid;
       allow write: if isMember() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['enabled', 'messages', 'groups', 'contacts', 'preview', 'muted'])
+        && request.resource.data.keys().hasOnly(['enabled', 'messages', 'groups', 'contacts', 'mentions', 'preview', 'muted', 'sound'])
+        && (!('mentions' in request.resource.data) || request.resource.data.mentions is bool)
+        && (!('sound' in request.resource.data) || (request.resource.data.sound is map
+            && request.resource.data.sound.keys().hasOnly(['on', 'vib', 'direct', 'group', 'request', 'mention'])
+            && request.resource.data.sound.on is bool && request.resource.data.sound.vib is bool
+            && request.resource.data.sound.direct in ['chime', 'pop', 'bell', 'drop', 'soft', 'none']
+            && request.resource.data.sound.group in ['chime', 'pop', 'bell', 'drop', 'soft', 'none']
+            && request.resource.data.sound.request in ['chime', 'pop', 'bell', 'drop', 'soft', 'none']
+            && request.resource.data.sound.mention in ['chime', 'pop', 'bell', 'drop', 'soft', 'none']))
         && request.resource.data.enabled is bool && request.resource.data.messages is bool
         && request.resource.data.groups is bool && request.resource.data.contacts is bool
         && request.resource.data.preview in ['hidden', 'sender', 'full']
@@ -297,6 +306,13 @@ service cloud.firestore {
                     && request.resource.data.lastMessage.senderId == resource.data.lastMessage.senderId
                     && request.resource.data.lastMessage.id == resource.data.lastMessage.id
                     && request.resource.data.lastMessage.text == resource.data.lastMessage.text ) ) )
+        ||
+        // delivery receipt: a member records only their OWN "received up to" time (a number, never in the future)
+        ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['delivered'])
+          && request.resource.data.delivered is map
+          && request.resource.data.delivered.diff(resource.data.get('delivered', {})).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.delivered[request.auth.uid] is number
+          && request.resource.data.delivered[request.auth.uid] <= request.time.toMillis() + 300000 )
         ||
         // disappearing-messages timer: either person in a DM; owner/admin for the group
         ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['disappearAfter'])

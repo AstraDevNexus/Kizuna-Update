@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Bookmark, BookmarkCheck, CheckCheck, Clock, CornerUpLeft, Heart, Lock, Pencil, Pin, PinOff, Timer, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, Bookmark, BookmarkCheck, Check, CheckCheck, CircleAlert, Clock, CornerUpLeft, Heart, Lock, Pencil, Pin, PinOff, Timer, Trash2 } from "lucide-react";
 import { useShared } from "../contexts/SharedContext";
 import { useApp } from "../contexts/AppContext";
 import type { Chat, Message } from "../types";
@@ -38,8 +38,20 @@ function AttachmentView({ m }: { m: Message }) {
   );
 }
 
-function Bubble({ m, chat, mine, showHeader, onReply, onEdit, query }: { m: Message; chat: Chat; mine: boolean; showHeader: boolean; onReply(m: Message): void; onEdit(m: Message): void; query?: string }) {
-  const { memberById, react, remove, me, keep, unkeep, now } = useApp();
+/**
+ * Sent → Delivered → Read, from real data: "delivered" is each person's own receipt time (written by a device that received the chat);
+ * "read" comes from their unread counter. In a direct chat the last N of my messages are unread when the other person's counter is N.
+ * In a group a message counts as Read only once everyone else is fully caught up.
+ */
+export function deliveryState(m: Message, chat: Chat, me: string, after: number): "sent" | "delivered" | "read" {
+  const others = chat.memberIds.filter((u) => u !== me); if (!others.length || !chat.unreadBy) return "sent";
+  const read = chat.kind === "direct" ? others.every((u) => after >= (chat.unreadBy?.[u] ?? 0)) : others.every((u) => (chat.unreadBy?.[u] ?? 0) === 0);
+  if (read) return "read";
+  return others.every((u) => (chat.deliveredAt?.[u] ?? 0) >= m.at) ? "delivered" : "sent";
+}
+
+function Bubble({ m, chat, mine, after, showHeader, onReply, onEdit, query }: { m: Message; chat: Chat; mine: boolean; after: number; showHeader: boolean; onReply(m: Message): void; onEdit(m: Message): void; query?: string }) {
+  const { memberById, react, remove, me, keep, unkeep, now, retrySend, discardFailed } = useApp();
   const { saveMessage } = useShared();
   const { pin, unpin } = useApp();
   const pinned = !!chat.pins?.includes(m.id);
@@ -57,22 +69,22 @@ function Bubble({ m, chat, mine, showHeader, onReply, onEdit, query }: { m: Mess
     setErr(""); void run(saveMessage(m, chat).then(() => { setNote("Saved to Memories"); setTimeout(() => setNote(""), 2500); }));
   };
   return (
-    <div id={`msg-${m.id}`} className={cx("flex items-end gap-3 rounded-2xl", fresh && "msg-in", mine && "flex-row-reverse")}>
+    <div id={`msg-${m.id}`} className={cx("flex items-end gap-2 md:gap-3 rounded-2xl", fresh && "msg-in", mine && "flex-row-reverse")}>
       {!mine && chat.kind === "group" && (showHeader ? <Avatar size={40} spec={sender?.avatar} /> : <span className="w-10 shrink-0" />)}
-      <div className={cx("flex max-w-[78%] flex-col", mine ? "items-end" : "items-start", hasMedia && "w-[min(26rem,78%)]")}>
+      <div className={cx("flex max-w-[88%] flex-col md:max-w-[72%]", mine ? "items-end" : "items-start", hasMedia && "w-[min(26rem,88%)]")}>
         {!mine && chat.kind === "group" && showHeader && <span className="mb-0.5 ml-1 text-sm font-medium text-lav-300">{sender?.name ?? "Former member"}</span>}
-        <button onClick={() => !m.deleted && setOpen((o) => !o)} aria-label="Message options" aria-expanded={open}
-          className={cx("w-full rounded-2xl text-left transition-colors", hasMedia ? "p-1.5" : "px-4 py-2.5", m.deleted ? "border border-lav-400/15 italic text-ink-mute" : mine ? "bg-lav-500/90 text-white" : "glass text-ink", hasMedia && mine && "border border-lav-300/60")}>
+        <button onClick={() => !m.deleted && !m.failed && setOpen((o) => !o)} aria-label="Message options" aria-expanded={open}
+          className={cx("w-full rounded-2xl text-left transition-colors", hasMedia ? "p-1.5" : "px-3.5 py-2", m.deleted ? "border border-lav-400/15 italic text-ink-mute" : mine ? "bg-lav-500/90 text-white" : "glass text-ink", hasMedia && mine && "border border-lav-300/60")}>
           {m.replyTo && !m.deleted && (
             <span className={cx("mb-1.5 block rounded-lg border-l-2 px-2 py-1 text-xs", mine ? "border-white/70 bg-black/20" : "border-lav-400 bg-lav-500/10")}>
               <span className="block font-medium">{memberById(m.replyTo.senderId)?.name ?? "Former member"}</span>
-              <span className="line-clamp-2 opacity-80">{m.replyTo.text}</span>
+              <span className="chat-text line-clamp-2 opacity-80">{m.replyTo.text}</span>
             </span>
           )}
           {m.plainInEncrypted && <p className="px-2 pt-1 text-[11px] font-medium text-busy" role="note">Not encrypted: this didn’t come through Kizuna’s encrypted send. Be careful.</p>}
           {hasMedia && <AttachmentView m={m} />}
           <span className={cx("flex items-end justify-between gap-4", hasMedia && "px-2 pb-1 pt-1")}>
-            <span className="whitespace-pre-wrap break-words text-[15px]">{m.deleted ? "This message was deleted" : <Highlight text={m.text} q={query} />}</span>
+            <span className="chat-text whitespace-pre-wrap break-words text-[15px]">{m.deleted ? "This message was deleted" : <Highlight text={m.text} q={query} />}</span>
             <span className={cx("ml-auto flex shrink-0 items-center gap-1 text-[11px]", mine && !m.deleted ? "text-white/70" : "text-ink-mute")}>
               {pinned && !m.deleted && <Pin className="h-3 w-3" aria-label="Pinned" />}
               {m.kept && !m.deleted && <BookmarkCheck className="h-3.5 w-3.5" aria-label="Saved" />}
@@ -80,7 +92,8 @@ function Bubble({ m, chat, mine, showHeader, onReply, onEdit, query }: { m: Mess
               {m.edited && !m.deleted && <span>edited</span>}
               {m.encrypted && !m.locked && !m.deleted && <Lock className="h-3 w-3" aria-label="Encrypted" />}
               {fmtTime(m.at)}
-              {mine && !m.deleted && (m.pending ? <Clock className="h-3.5 w-3.5" aria-label="Sending" /> : <CheckCheck className="h-3.5 w-3.5" aria-label="Sent" />)}
+              {mine && !m.deleted && m.failed && <CircleAlert className="h-3.5 w-3.5 text-busy" aria-label="Not sent" />}
+              {mine && !m.deleted && !m.failed && (() => { const st = m.pending ? "sending" : deliveryState(m, chat, me.id, after); return st === "sending" ? <Clock className="h-3.5 w-3.5" aria-label="Sending" /> : st === "sent" ? <Check className="h-3.5 w-3.5" aria-label="Sent" /> : st === "delivered" ? <CheckCheck className="h-3.5 w-3.5" aria-label="Delivered" /> : <CheckCheck className="h-3.5 w-3.5 text-sky-200" aria-label="Read" />; })()}
             </span>
           </span>
         </button>
@@ -106,6 +119,13 @@ function Bubble({ m, chat, mine, showHeader, onReply, onEdit, query }: { m: Mess
             {mine && <button className="btn-icon h-8 w-8 hover:!bg-busy/20" aria-label="Delete" onClick={() => { if (confirm("Delete this message for everyone?")) { run(remove(m)); setOpen(false); } }}><Trash2 className="h-4 w-4" /></button>}
           </div>
         )}
+        {m.failed && (
+          <div role="alert" className="mt-1 flex flex-wrap items-center justify-end gap-2 text-xs text-busy">
+            <span>Not sent{m.failReason ? `: ${m.failReason}` : ""}</span>
+            <button type="button" className="rounded-lg border border-busy/50 px-2.5 py-1 font-medium" onClick={() => retrySend(m)}>Retry</button>
+            <button type="button" className="rounded-lg px-2.5 py-1 text-ink-mute hover:bg-white/5" onClick={() => discardFailed(m.id)}>Delete</button>
+          </div>
+        )}
         {err && <p role="alert" className="mt-1 text-xs text-busy">{err}</p>}
         {note && <p role="status" className="mt-1 text-xs text-ok">{note}</p>}
       </div>
@@ -114,26 +134,38 @@ function Bubble({ m, chat, mine, showHeader, onReply, onEdit, query }: { m: Mess
 }
 
 export function MessageList({ chat, onReply, onEdit, savedOnly, query }: { chat: Chat; onReply(m: Message): void; onEdit(m: Message): void; savedOnly?: boolean; query?: string }) {
-  const { messages, me } = useApp();
+  const { messages, me, hasOlder, loadOlder } = useApp();
   const q = query?.trim().toLowerCase();
   const list = messages.filter((m) => m.chatId === chat.id && (!savedOnly || (m.kept && !m.deleted)) && (!q || (!m.deleted && (m.text.toLowerCase().includes(q) || (m.attachment?.name ?? "").toLowerCase().includes(q)))));
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const lastId = list[list.length - 1]?.id;
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [lastId, chat.id, savedOnly]);
+  // for each message: how many of MY messages are newer (used for read ticks)
+  const mineAfter = useMemo(() => { let n = 0; const out = new Array<number>(list.length).fill(0); for (let i = list.length - 1; i >= 0; i--) { out[i] = n; if (list[i].senderId === me.id && !list[i].deleted) n++; } return out; }, [list, me.id]);
+  const [away, setAway] = useState(false); // reading older messages: show a "jump to latest" button
+  const lastMine = list[list.length - 1]?.senderId === me.id;
+  const shownChat = useRef(""); 
+  useEffect(() => {
+    // Opening a chat jumps to the latest. After that, new messages only pull the view down if you were already at the bottom
+    // or you sent them, so an incoming message never yanks you away from what you're reading.
+    const fresh = shownChat.current !== `${chat.id}|${savedOnly}`; shownChat.current = `${chat.id}|${savedOnly}`;
+    if (fresh || stick.current || lastMine) end.current?.scrollIntoView({ block: "end" });
+  }, [lastId, chat.id, savedOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   // On phones the keyboard shrinks the window: keep the latest message in view if the reader was at the bottom.
   useEffect(() => {
     const onResize = () => { if (stick.current) end.current?.scrollIntoView({ block: "end" }); };
     window.addEventListener("resize", onResize); return () => window.removeEventListener("resize", onResize);
   }, []);
   return (
-    <div ref={box} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140; }} className="scroll-y flex-1 space-y-3 px-4 py-5 md:px-6" role="log" aria-live="polite" aria-label={`Messages in ${chat.title}`}>
+    <div ref={box} onScroll={(e) => { const el = e.currentTarget; const near = el.scrollHeight - el.scrollTop - el.clientHeight < 140; stick.current = near; setAway((a) => (a === !near ? a : !near)); }} className="scroll-y flex-1 space-y-2.5 px-2.5 py-4 md:space-y-3 md:px-6 md:py-5" role="log" aria-live="polite" aria-label={`Messages in ${chat.title}`}>
+      {hasOlder && !savedOnly && !q && <button type="button" onClick={loadOlder} className="mx-auto block rounded-full border border-lav-400/30 px-4 py-1.5 text-xs text-lav-300 hover:bg-lav-500/10">Load older messages</button>}
       {list.length === 0 && <p className="py-16 text-center text-sm text-ink-mute">{q ? `No messages match “${query}”.` : savedOnly ? "No saved messages yet. Open a message and tap the bookmark to keep it." : "No messages yet. Say hi 🌸"}</p>}
-      {list.map((m, i) => <Bubble key={m.id} m={m} chat={chat} mine={m.senderId === me.id} showHeader={list[i - 1]?.senderId !== m.senderId} onReply={onReply} onEdit={onEdit} query={query} />)}
+      {list.map((m, i) => <Bubble key={m.id} m={m} chat={chat} mine={m.senderId === me.id} after={mineAfter[i]} showHeader={list[i - 1]?.senderId !== m.senderId} onReply={onReply} onEdit={onEdit} query={query} />)}
       {!savedOnly && !q && <TimedLane chatId={chat.id} />}
       {!savedOnly && !q && <TypingIndicator chatId={chat.id} />}
       <div ref={end} />
+      {away && <div className="sticky bottom-1 z-10 flex h-0 justify-end"><button type="button" aria-label="Jump to the latest message" onClick={() => { stick.current = true; end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }} className="glass -translate-y-full rounded-full p-2.5 shadow-lg"><ArrowDown className="h-4 w-4" /></button></div>}
     </div>
   );
 }

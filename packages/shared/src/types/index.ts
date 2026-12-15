@@ -37,13 +37,15 @@ export interface Attachment { kind: "image" | "file" | "art"; name: string; url?
 export interface ReplyRef { id: string; senderId: string; text: string }
 export interface Message {
   id: string; chatId: string; senderId: string; text: string; at: number;
-  attachment?: Attachment; replyTo?: ReplyRef; edited?: boolean; deleted?: boolean; pending?: boolean; reactions?: Record<string, string[]>; expiresAt?: number; kept?: boolean; keptBy?: string;
+  attachment?: Attachment; replyTo?: ReplyRef; edited?: boolean; deleted?: boolean; pending?: boolean; /** the send failed on this device: kept here so the text isn't lost, with Retry / Delete */ failed?: boolean; failReason?: string; reactions?: Record<string, string[]>; expiresAt?: number; kept?: boolean; keptBy?: string;
   /** end-to-end encrypted message: `locked` means this device couldn't read it (text then holds the reason) */
   encrypted?: boolean; locked?: boolean; /** internal: this document is an encrypted edit/reaction, not a message */ ev?: boolean; /** readable message sitting in a chat that is otherwise encrypted: it did not come through the app */ plainInEncrypted?: boolean; enc?: Record<string, string>; senderDeviceId?: number;
 }
 export interface Chat {
   id: string; kind: "group" | "direct"; title: string; description?: string;
   memberIds: string[]; peerId?: string; pinned?: boolean; unread: number;
+  /** every member's unread counter and the time each last received this chat on a device (drives Sent / Delivered / Read ticks) */
+  unreadBy?: Record<string, number>; deliveredAt?: Record<string, number>;
   lastMessage?: { id?: string; text: string; senderId: string; at: number; expiresAt?: number }; lastAt?: number;
   /** disappearing-messages timer in seconds; 0/undefined = off */
   disappearAfter?: number;

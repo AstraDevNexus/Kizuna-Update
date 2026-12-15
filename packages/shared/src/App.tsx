@@ -24,6 +24,8 @@ import { CalendarProvider } from "./contexts/CalendarContext";
 import { ReminderBanner } from "./components/ReminderBanner";
 import { ConnectionBanner } from "./components/ConnectionBanner";
 import type { Member } from "./types";
+import { applyFonts } from "./services/fonts";
+import { useKeyboardInset } from "./hooks/useKeyboardInset";
 
 /** Low-end phones (few cores / little memory / data saver) get a lighter look: fewer animations, no blur. */
 function useMotionTier() {
@@ -103,5 +105,7 @@ function BootSplash() {
 }
 
 export function KizunaApp() {
+  useEffect(() => { void applyFonts(); }, []); // saved custom fonts apply from the very first screen
+  useKeyboardInset();
   return <AuthProvider><Gate /><AttachmentViewerHost /><ToastHost /><BootSplash /></AuthProvider>;
 }

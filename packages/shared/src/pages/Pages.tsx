@@ -7,7 +7,10 @@ import { InviteManager, PresenceSettings, ProfileSettings } from "../components/
 import { StatusPicker } from "../components/StatusPicker";
 import { NotificationSettings } from "../components/NotificationSettings";
 import { SecurityPanel } from "../components/SecurityPanel";
+import { FontSettings } from "../components/FontSettings";
+import { SoundSettings } from "../components/SoundSettings";
 import { UpdateCard } from "../components/UpdateCard";
+import { LegalLink } from "../components/LegalDialog";
 import { APP_VERSION } from "../version";
 import { useApp } from "../contexts/AppContext";
 import { useIsDesktop } from "../hooks/useMediaQuery";
@@ -37,7 +40,7 @@ export function SettingsPage() {
         {isLive && <PresenceSettings />}
         {isLive && <InviteManager />}
         <section className="glass rounded-card p-5">
-          <h2 className="mb-3 flex items-center gap-2 font-medium text-lav-300"><Palette className="h-4 w-4" />Theme</h2>
+          <h2 className="mb-3 flex items-center gap-2 font-medium text-lav-300"><Palette className="h-4 w-4" />Appearance · Theme</h2>
           <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Theme">
             {THEMES.map(({ id, label, icon: Icon }) => (
               <button key={id} role="radio" aria-checked={theme === id} onClick={() => setTheme(id)}
@@ -47,12 +50,15 @@ export function SettingsPage() {
             ))}
           </div>
         </section>
+        <FontSettings />
         <section className="glass relative z-20 rounded-card p-5">
           <h2 className="mb-3 font-medium text-lav-300">My status</h2>
           <div className="flex items-center gap-3"><Avatar size={44} spec={me.avatar} status={me.status} /><div className="flex-1"><StatusPicker direction="down" /></div></div>
         </section>
         <UpdateCard />
+        <LegalLink />
         <NotificationSettings />
+        <SoundSettings />
         <SecurityPanel />
         <section className="glass rounded-card p-5">
           <h2 className="mb-2 flex items-center gap-2 font-medium text-lav-300"><ShieldCheck className="h-4 w-4" />Privacy</h2>

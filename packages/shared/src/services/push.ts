@@ -1,10 +1,11 @@
 import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { fb } from "./firebase";
 import { getPlatform } from "./platform";
+import type { SoundSync } from "./sounds";
 
 export type Preview = "hidden" | "sender" | "full";
-export interface NotifPrefs { enabled: boolean; messages: boolean; groups: boolean; contacts: boolean; preview: Preview; muted: Record<string, boolean> }
-export const DEFAULT_PREFS: NotifPrefs = { enabled: true, messages: true, groups: true, contacts: true, preview: "hidden", muted: {} };
+export interface NotifPrefs { enabled: boolean; messages: boolean; groups: boolean; contacts: boolean; /** @mentions and group invitations */ mentions: boolean; preview: Preview; muted: Record<string, boolean>; sound?: SoundSync }
+export const DEFAULT_PREFS: NotifPrefs = { enabled: true, messages: true, groups: true, contacts: true, mentions: true, preview: "hidden", muted: {} };
 
 /** Where the sender service lives (your Vercel site, e.g. https://kizuna.vercel.app/api/push). Empty = push isn't configured. */
 export const PUSH_API = ((import.meta.env.VITE_PUSH_API_URL as string | undefined) ?? "").trim();
@@ -16,7 +17,7 @@ export async function loadPrefs(uid: string): Promise<NotifPrefs> {
 }
 export const savePrefs = (uid: string, p: NotifPrefs) => {
   const muted = Object.fromEntries(Object.entries(p.muted).filter(([, v]) => v === true));
-  return setDoc(doc(fb().db, "notifPrefs", uid), { enabled: p.enabled, messages: p.messages, groups: p.groups, contacts: p.contacts, preview: p.preview, muted });
+  return setDoc(doc(fb().db, "notifPrefs", uid), { enabled: p.enabled, messages: p.messages, groups: p.groups, contacts: p.contacts, mentions: p.mentions, preview: p.preview, muted, ...(p.sound ? { sound: p.sound } : {}) });
 };
 
 async function tokenId(token: string) {
@@ -63,7 +64,7 @@ export async function refreshPush(uid: string) {
   try { if ((await p.permission()) !== "granted") return; const r = await p.register(); if (r.ok) { await saveToken(uid, r.token, r.platform); remember(r.token); } } catch { /* try again next start */ }
 }
 
-type Body = { type: "message"; chatId: string; messageId?: string } | { type: "contact"; toUid: string } | { type: "test" };
+type Body = { type: "message"; chatId: string; messageId?: string } | { type: "contact"; toUid: string } | { type: "invite"; chatId: string; toUids: string[] } | { type: "test" };
 export type PushResult = { ok: true; accepted: number; attempted: number; skipped: number } | { ok: false; message: string };
 /** Asks the sender service to notify the other people. Failures here never block sending a message. */
 export async function sendPush(body: Body, signal?: AbortSignal): Promise<PushResult> {
@@ -76,4 +77,28 @@ export async function sendPush(body: Body, signal?: AbortSignal): Promise<PushRe
     return { ok: true, accepted: j.accepted ?? 0, attempted: j.attempted ?? 0, skipped: j.skipped ?? 0 };
   } catch { return { ok: false, message: "Couldn’t reach the push service." }; }
 }
-export const announceMessage = (chatId: string, messageId?: string) => { void sendPush({ type: "message", chatId, messageId }); };
+/**
+ * Notifications must not depend on one lucky request: retry on network errors and server hiccups (1 s, 4 s, 12 s).
+ * The server ignores a repeat of a message it already announced, so a retry can never double-notify.
+ * A refusal (bad request, not allowed) is final and is not retried.
+ */
+export async function sendPushReliably(body: Body): Promise<PushResult> {
+  let last: PushResult = { ok: false, message: "Not sent." };
+  for (const wait of [0, 1000, 4000, 12000]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    last = await sendPush(body);
+    if (last.ok || !/Couldn’t reach|error 5\d\d|Push service error/.test(last.message)) return last;
+  }
+  return last;
+}
+export const announceMessage = (chatId: string, messageId?: string) => { void sendPushReliably({ type: "message", chatId, messageId }); };
+export const announceInvite = (chatId: string, toUids: string[]) => { if (toUids.length) void sendPushReliably({ type: "invite", chatId, toUids: toUids.slice(0, 20) }); };
+
+/** Android swaps push tokens now and then. Keep the saved one current while the app runs. */
+export function watchTokenRefresh(uid: string): () => void {
+  const p = getPlatform().push; if (!p?.onToken) return () => {};
+  return p.onToken((token) => {
+    const old = thisDeviceToken(); if (!old || old === token) return;
+    void saveToken(uid, token, "android").then(() => { remember(token); return removeToken(uid, old); }).catch(() => {});
+  });
+}

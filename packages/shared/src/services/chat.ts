@@ -2,7 +2,7 @@ import { announceMessage } from "./push";
 import { LOCKED_SNIPPET, chatWasEncrypted, decryptMessage, encryptMessage, encryptPayload, forgetMessage, initE2EE, markChatEncrypted, type Payload } from "./e2ee";
 import { applyEvents, type OpenedItem } from "./encevents";
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch,
+  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, limit, limitToLast, onSnapshot, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch,
   type DocumentData, type QueryDocumentSnapshot, type Unsubscribe,
 } from "firebase/firestore";
 import { fb } from "./firebase";
@@ -22,6 +22,8 @@ function toChat(id: string, d: DocumentData, me: string): Chat {
     id, kind: d.kind, title: d.title ?? "", description: d.description, memberIds: ids,
     peerId: d.kind === "direct" ? ids.find((x) => x !== me) : undefined,
     unread: Number(d.unread?.[me] ?? 0),
+    unreadBy: Object.fromEntries(Object.entries((d.unread ?? {}) as Record<string, unknown>).map(([k, v]) => [k, Number(v) || 0])),
+    deliveredAt: Object.fromEntries(Object.entries((d.delivered ?? {}) as Record<string, unknown>).filter(([, v]) => typeof v === "number") as [string, number][]),
     lastMessage: lm ? { id: lm.id, text: String(lm.text ?? ""), senderId: lm.senderId, at: Number(lm.at ?? 0), expiresAt: typeof lm.expiresAt === "number" ? lm.expiresAt : undefined } : undefined,
     disappearAfter: Number(d.disappearAfter ?? 0),
     photoUrl: typeof d.photoUrl === "string" ? d.photoUrl : undefined,
@@ -161,6 +163,11 @@ export async function reactTo(chatId: string, msgId: string, me: string, emoji: 
   await b.commit();
 }
 
+/** "This device has received everything up to `at`" — lets the sender see Delivered. Only my own entry is writable (rules). */
+export async function markChatDelivered(chatId: string, me: string, at: number) {
+  await updateDoc(doc(fb().db, "chats", chatId), { [`delivered.${me}`]: at });
+}
+
 export async function markChatRead(chatId: string, me: string) {
   const { db } = fb(); const b = writeBatch(db);
   b.update(doc(db, "chats", chatId), { [`unread.${me}`]: 0 });
@@ -180,10 +187,11 @@ function toMessage(chatId: string, d: QueryDocumentSnapshot): Message {
   };
 }
 
-/** One realtime listener on the whole conversation, oldest → newest (removals from the sweep arrive here too). */
-export function watchAll(chatId: string, cb: (m: Message[]) => void, onError: (e: unknown) => void, me?: string): Unsubscribe {
+/** One realtime listener on the newest `size` messages, oldest → newest. Older pages are loaded on demand by raising `size`. */
+export const PAGE = 60;
+export function watchAll(chatId: string, cb: (m: Message[]) => void, onError: (e: unknown) => void, me?: string, size = PAGE): Unsubscribe {
   let seq = 0;
-  return onSnapshot(query(collection(fb().db, "chats", chatId, "messages"), orderBy("createdAt", "asc")), (s) => {
+  return onSnapshot(query(collection(fb().db, "chats", chatId, "messages"), orderBy("createdAt", "asc"), limitToLast(size)), (s) => {
     const list = s.docs.map((d) => toMessage(chatId, d));
     if (!me || !list.some((m) => m.enc)) { cb(list); return; }
     const mine = ++seq; // encrypted messages are opened on this device first; only the newest snapshot is delivered

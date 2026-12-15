@@ -25,8 +25,14 @@
 
 html, body, #root { height: 100%; }
 @supports (height: 100dvh) { html, body, #root { height: 100dvh; } }
+#root { box-sizing: border-box; padding-bottom: var(--kb, 0px); }
+/* the composer sits above the keyboard, so the phone tab bar and safe-area gap are not needed while it is open */
+html[data-keyboard="open"] { --safe-bottom-off: 1; }
 html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-body { @apply bg-night-950 text-ink font-sans antialiased; overscroll-behavior: none; }
+body { @apply bg-night-950 text-ink font-sans antialiased; overscroll-behavior: none; font-family: var(--font-app, Inter, "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Segoe UI", system-ui, sans-serif); }
+/* chat text: the chat-only font if one is chosen, otherwise whatever the app uses. Missing characters fall back per glyph. */
+.chat-text { line-height: 1.5; overflow-wrap: anywhere; }
+html[data-chat-font] .chat-text { font-family: var(--font-chat); }
 :focus-visible { outline: 2px solid rgb(var(--lav-300)); outline-offset: 2px; border-radius: 0.75rem; }
 
 @layer components {

@@ -41,7 +41,7 @@ export function ChatRow({ chat, lastLabel, at, active, onOpen }: { chat: Chat; l
           {chat.kind === "group" && <Users className="h-4 w-4 shrink-0 text-lav-300" aria-label="Group" />}
           {chat.pinned && <Pin className="h-3.5 w-3.5 shrink-0 text-lav-300" aria-label="Pinned" />}
         </span>
-        <span className={cx("block truncate text-sm", chat.unread > 0 ? "text-ink" : "text-ink-soft")}>{lastLabel}</span>
+        <span className={cx("chat-text block truncate text-sm", chat.unread > 0 ? "text-ink" : "text-ink-soft")}>{lastLabel}</span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1.5 self-stretch">
         <span className="text-xs text-ink-mute">{at ? fmtTime(at) : ""}</span>

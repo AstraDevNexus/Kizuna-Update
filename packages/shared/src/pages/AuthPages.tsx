@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { TermsCheck } from "../components/LegalDialog";
 import { AvatarPicker } from "../components/AvatarPicker";
 import { Logo, NightScene, Petals } from "../components/Scenery";
 import { AVATAR_PRESETS } from "../data/avatars";
@@ -40,7 +41,7 @@ export function SignedOutFlow() {
   const [view, setView] = useState<"login" | "register" | "forgot">("login");
   const [email, setEmail] = useState(""); const [pw, setPw] = useState(""); const [pw2, setPw2] = useState("");
   const [err, setErr] = useState(""); const [info, setInfo] = useState(""); const [busy, setBusy] = useState(false);
-  const [exists, setExists] = useState(false);
+  const [exists, setExists] = useState(false); const [agree, setAgree] = useState(false);
   const go = (v: typeof view) => { setView(v); setErr(""); setInfo(""); setExists(false); if (v !== "register") setPw2(""); setPw(""); };
   const run = async (e: FormEvent, fn: () => Promise<unknown>, after?: () => void) => {
     e.preventDefault(); setErr(""); setInfo(""); setBusy(true);
@@ -62,7 +63,7 @@ export function SignedOutFlow() {
     return (
       <Layout title="Join with your invite">
         <p className="mb-4 text-sm text-ink-soft">Kizuna is private. Use the email address the owner invited, then confirm it from the link we send.</p>
-        <form className="space-y-4" onSubmit={(e) => { if (pw.length < MIN_PASSWORD || pw !== pw2) { e.preventDefault(); setErr(mismatch ? "Passwords don’t match." : `Use at least ${MIN_PASSWORD} characters.`); return; } run(e, async () => { setExists(false); if ((await register(email, pw)) === "exists") setExists(true); }); }}>
+        <form className="space-y-4" onSubmit={(e) => { if (!agree) { e.preventDefault(); setErr("Please agree to the Terms of Use & Privacy to continue."); return; } if (pw.length < MIN_PASSWORD || pw !== pw2) { e.preventDefault(); setErr(mismatch ? "Passwords don’t match." : `Use at least ${MIN_PASSWORD} characters.`); return; } run(e, async () => { setExists(false); if ((await register(email, pw)) === "exists") setExists(true); }); }}>
           <Field label="Invited email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           <Field label={`Password (${MIN_PASSWORD}+ characters)`} type="password" autoComplete="new-password" required value={pw} onChange={(e) => setPw(e.target.value)} />
           <Field label="Confirm password" type="password" autoComplete="new-password" required value={pw2} onChange={(e) => setPw2(e.target.value)} />
@@ -71,6 +72,7 @@ export function SignedOutFlow() {
               <p><b>{email.trim()}</b> already has a Kizuna account, and that account’s password is different from the one you just typed. Nothing was changed.</p>
               <p className="flex flex-wrap gap-x-4 gap-y-1"><Link onClick={() => { const e = email; go("login"); setEmail(e); }}>Sign in with your existing password</Link><Link onClick={() => { const e = email; go("forgot"); setEmail(e); }}>Reset password</Link></p>
             </div>)}
+          <TermsCheck checked={agree} onChange={setAgree} />
           <Err m={err} /><Primary busy={busy}>Create account</Primary>
           <div className="text-center"><Link onClick={() => go("login")}>I already have an account</Link></div>
         </form>
@@ -141,10 +143,10 @@ export function ClaimInvite() {
   const { user, recheck, error } = useAuth();
   const [username, setUsername] = useState("");
   const [avatar, setAvatar] = useState<AvatarSpec>(AVATAR_PRESETS[0]);
-  const [err, setErr] = useState(error); const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(error); const [busy, setBusy] = useState(false); const [agree, setAgree] = useState(false);
 
   const submit = async (e: FormEvent) => {
-    e.preventDefault(); if (!user?.email) return; setErr(""); setBusy(true);
+    e.preventDefault(); if (!user?.email) return; if (!agree) { setErr("Please agree to the Terms of Use & Privacy to join."); return; } setErr(""); setBusy(true);
     try {
       const invite = await getMyInvite(user.email);
       if (!invite) { setErr(`${user.email} hasn’t been invited. Ask the owner to invite this exact address, then try again — or sign out and use the invited one.`); return; }
@@ -158,6 +160,7 @@ export function ClaimInvite() {
       <form className="space-y-5" onSubmit={submit}>
         <Field label="Username (2–24 characters)" required minLength={2} maxLength={24} value={username} onChange={(e) => setUsername(e.target.value)} />
         <div><p className="mb-2 text-sm text-ink-soft">Avatar</p><AvatarPicker value={avatar} onChange={setAvatar} /></div>
+        <TermsCheck checked={agree} onChange={setAgree} />
         <Err m={err} /><Primary busy={busy}>Join Kizuna</Primary>
         <div className="text-center"><Link onClick={() => void logout()}>Sign out</Link></div>
       </form>
