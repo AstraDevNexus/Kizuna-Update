@@ -10,6 +10,8 @@ interface ImportMetaEnv {
   readonly VITE_CLOUDINARY_UPLOAD_PRESET?: string;
   readonly VITE_UPDATE_REPO?: string;
   readonly VITE_PUSH_API_URL?: string;
+  /** Address of the call service (…/api/call). Defaults to the push address with /push replaced by /call. */
+  readonly VITE_CALL_API_URL?: string;
   readonly VITE_FIREBASE_VAPID_KEY?: string;
   readonly VITE_USE_EMULATORS?: string;
 }

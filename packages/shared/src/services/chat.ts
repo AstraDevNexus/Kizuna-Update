@@ -28,7 +28,7 @@ function toChat(id: string, d: DocumentData, me: string): Chat {
     disappearAfter: Number(d.disappearAfter ?? 0),
     photoUrl: typeof d.photoUrl === "string" ? d.photoUrl : undefined,
     ownerId: typeof d.ownerId === "string" ? d.ownerId : undefined, legacyAll: d.all === true,
-    pins: Array.isArray(d.pins) ? (d.pins as string[]) : [], e2ee: d.e2ee === true,
+    pins: Array.isArray(d.pins) ? (d.pins as string[]) : [], e2ee: false, // encryption was removed; old encrypted messages still display via their own flag
     lastAt: millis(d.lastAt),
   };
 }

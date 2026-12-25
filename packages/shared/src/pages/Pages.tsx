@@ -1,3 +1,5 @@
+import { CallUsageCard } from "../components/CallUsageCard";
+import { callsConfigured } from "../services/calls";
 import type { LucideIcon } from "lucide-react";
 import { Bell, Info, Moon, Palette, ShieldCheck, Sun, Sunset, UserRound } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -6,7 +8,6 @@ import { UsernameContacts } from "../components/UsernameContacts";
 import { InviteManager, PresenceSettings, ProfileSettings } from "../components/ProfileAdmin";
 import { StatusPicker } from "../components/StatusPicker";
 import { NotificationSettings } from "../components/NotificationSettings";
-import { SecurityPanel } from "../components/SecurityPanel";
 import { FontSettings } from "../components/FontSettings";
 import { SoundSettings } from "../components/SoundSettings";
 import { UpdateCard } from "../components/UpdateCard";
@@ -81,15 +82,15 @@ export function SettingsPage() {
             <FontSettings />
           </>}
           {tab === "privacy" && <>
-            <SecurityPanel />
             <section className="glass rounded-card p-5">
               <h2 className="mb-2 flex items-center gap-2 font-medium text-lav-300"><ShieldCheck className="h-4 w-4" />Privacy</h2>
-              <p className="text-sm text-ink-soft">Kizuna uses no analytics or tracking. Access is limited to invited members through server-enforced security rules. Messages are protected in transit and at rest by Firebase, but are not end-to-end encrypted. </p>
+              <p className="text-sm text-ink-soft">Kizuna uses no analytics or tracking. Access is limited to invited members through server-enforced security rules. Messages are protected in transit and at rest by Firebase; they are not end-to-end encrypted, so Kizuna’s host can technically read them.</p>
             </section>
             <LegalLink />
           </>}
           {tab === "about" && <>
             <UpdateCard />
+            {isLive && callsConfigured && me.role === "owner" && <CallUsageCard />}
             <p className="text-center text-xs text-ink-mute">Kizuna {APP_VERSION}{isLive ? "" : " · demo data only"}</p>
           </>}
         </div>

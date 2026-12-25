@@ -26,6 +26,8 @@ export interface PlatformAdapter {
   keyVault?: { label: string; getKey(): Promise<string>; reset(): Promise<void> };
   /** Reports screenshots (Android 14+) and screen recordings (Android 15+) of this app. Absent where the OS gives no such signal. */
   capture?: { start(cb: (kind: "screenshot" | "recording") => void): Promise<{ screenshots: boolean; recordings: boolean }>; stop(): Promise<void> };
+  /** Android only: puts the phone in call-audio mode and switches loudspeaker/earpiece; always call end() when the call is over. */
+  callAudio?: { begin(speaker: boolean): Promise<void>; setSpeaker(on: boolean): Promise<void>; end(): Promise<void> };
   /** Called with an in-app route when the user taps a notification. */
   onNotificationOpen?(cb: (path: string) => void): () => void;
 }

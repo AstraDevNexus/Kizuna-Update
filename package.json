@@ -1,7 +1,7 @@
 {
   "name": "kizuna",
   "private": true,
-  "version": "1.0.5",
+  "version": "1.0.6",
   "workspaces": [
     "apps/web",
     "apps/desktop",
@@ -23,7 +23,8 @@
     "android:release": "npm run release -w @kizuna/android",
     "version": "node scripts/set-version.mjs",
     "preflight": "node scripts/preflight.mjs",
-    "test:e2ee": "npm run test:e2ee -w @kizuna/shared"
+    "test:e2ee": "npm run test:e2ee -w @kizuna/shared",
+    "update:manifest": "node scripts/write-update-manifest.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

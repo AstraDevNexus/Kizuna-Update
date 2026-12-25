@@ -1,13 +1,13 @@
+import { useCall } from "../contexts/CallContext";
 import { useEffect, useRef, useState } from "react";
 import type { Message } from "../types";
-import { ArrowLeft, Bell, BellOff, Bookmark, CheckCheck, ChevronDown, Info, Lock, MoreHorizontal, Pin, PinOff, Search, Timer, X } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, Bookmark, CheckCheck, ChevronDown, Info, Phone, Video, MoreHorizontal, Pin, PinOff, Search, Timer, X } from "lucide-react";
 import { useApp } from "../contexts/AppContext";
 import { Avatar } from "./Avatar";
 import { Composer } from "./Composer";
 import { InfoPanel } from "./InfoPanel";
 import { MessageList } from "./Messages";
 import { MenuItem, Popover } from "./Popover";
-import { EncryptionDialog } from "./EncryptionDialog";
 import { NightScene } from "./Scenery";
 import { statusLabel, timerLabel } from "../utils";
 import { DisappearingDialog } from "./DisappearingDialog";
@@ -23,8 +23,8 @@ export function ChatView({ pickRef: extRef, chatId, onBack, infoOpen, onToggleIn
   const [editing, setEditing] = useState<Message | null>(null);
   const chat = chats.find((c) => c.id === chatId);
   const [menu, setMenu] = useState(false);
+  const call = useCall();
   const [timerOpen, setTimerOpen] = useState(false);
-  const [encOpen, setEncOpen] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const [sheet, setSheet] = useState(false);
   const ownRef = useRef<(() => void) | null>(null);
@@ -54,6 +54,12 @@ export function ChatView({ pickRef: extRef, chatId, onBack, infoOpen, onToggleIn
           </button>
           {!!chat.disappearAfter && <button onClick={() => setTimerOpen(true)} className="mt-0.5 flex items-center gap-1 text-xs text-lav-300" aria-label={`Disappearing messages: ${timerLabel(chat.disappearAfter)}`}><Timer className="h-3 w-3" />Messages disappear after {timerLabel(chat.disappearAfter)}</button>}
         </div>
+        {call.enabled && (
+          <>
+            <button className="btn-icon" aria-label="Start voice call" title="Voice call" disabled={!!call.active || call.busy} onClick={() => void call.startCall(chat.id, "voice")}><Phone className="h-5 w-5" /></button>
+            <button className="btn-icon" aria-label="Start video call" title="Video call" disabled={!!call.active || call.busy} onClick={() => void call.startCall(chat.id, "video")}><Video className="h-5 w-5" /></button>
+          </>
+        )}
         <div className="relative">
           <button className="btn-icon" aria-label="More options" aria-haspopup="menu" onClick={() => setMenu((o) => !o)}><MoreHorizontal className="h-5 w-5" /></button>
           <Popover open={menu} onClose={() => setMenu(false)} className="right-0 top-full mt-2 w-56">
@@ -61,7 +67,6 @@ export function ChatView({ pickRef: extRef, chatId, onBack, infoOpen, onToggleIn
             <MenuItem icon={<CheckCheck className="h-4 w-4" />} onClick={() => { markRead(chat.id); setMenu(false); }}>Mark as read</MenuItem>
             <MenuItem icon={chat.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />} onClick={() => { togglePin(chat.id); setMenu(false); }}>{chat.pinned ? "Unpin chat" : "Pin chat"}</MenuItem>
             {isLive && <MenuItem icon={isMuted(chat.id) ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />} onClick={() => { void toggleMute(chat.id); setMenu(false); }}>{isMuted(chat.id) ? "Unmute notifications" : "Mute notifications"}</MenuItem>}
-            {isLive && <MenuItem icon={<Lock className="h-4 w-4" />} onClick={() => { setMenu(false); setEncOpen(true); }}>{chat.e2ee ? "Encryption: on" : "Encryption"}</MenuItem>}
             <MenuItem icon={<Timer className="h-4 w-4" />} onClick={() => { setMenu(false); setTimerOpen(true); }}>Disappearing messages</MenuItem>
             <MenuItem icon={<Search className="h-4 w-4" />} onClick={() => { setSearchOpen(true); setMenu(false); }}>Search in chat</MenuItem>
             <MenuItem icon={<Bookmark className="h-4 w-4" />} onClick={() => { setSavedOnly((v) => !v); setMenu(false); }}>{savedOnly ? "Show all messages" : "Saved messages"}</MenuItem>
@@ -89,7 +94,6 @@ export function ChatView({ pickRef: extRef, chatId, onBack, infoOpen, onToggleIn
         <div className="relative flex min-h-0 flex-1 flex-col"><MessageList chat={chat} onReply={(m) => { setEditing(null); setReply(m); }} onEdit={(m) => { setReply(null); setEditing(m); }} savedOnly={savedOnly} query={searchOpen ? query : ""} /></div>
       </div>
       <div className="relative bg-night-950/60 backdrop-blur-md safe-bottom"><Composer chatId={chat.id} pickRef={pickRef} reply={reply} edit={editing} onClear={() => { setReply(null); setEditing(null); }} /></div>
-      {encOpen && <EncryptionDialog chat={chat} onClose={() => setEncOpen(false)} />}
       {timerOpen && <DisappearingDialog chat={chat} onClose={() => setTimerOpen(false)} />}
       {sheet && (
         <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setSheet(false)}>

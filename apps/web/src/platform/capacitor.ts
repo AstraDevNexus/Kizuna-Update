@@ -10,6 +10,7 @@ import { setPlatform } from "@kizuna/shared";
 const CHANNEL = "messages";
 // Implemented natively in KizunaKeyVaultPlugin.java (registered in MainActivity).
 const Capture = registerPlugin<{ start(): Promise<{ screenshots: boolean; recordings: boolean }>; stop(): Promise<void>; addListener(e: "capture", cb: (d: { kind: "screenshot" | "recording" }) => void): Promise<{ remove(): Promise<void> }> }>("KizunaCapture");
+const CallAudio = registerPlugin<{ begin(o: { speaker: boolean }): Promise<void>; setSpeaker(o: { on: boolean }): Promise<void>; end(): Promise<void> }>("KizunaCallAudio");
 let captureHandle: { remove(): Promise<void> } | null = null;
 const KeyVault = registerPlugin<{ getKey(): Promise<{ key: string }>; reset(): Promise<void> }>("KizunaKeyVault");
 
@@ -59,6 +60,7 @@ export async function registerCapacitor() {
 
   setPlatform({
     name: "android",
+    callAudio: { begin: (speaker) => CallAudio.begin({ speaker }), setSpeaker: (on) => CallAudio.setSpeaker({ on }), end: () => CallAudio.end().catch(() => {}) },
     capture: {
       start: async (cb) => { await captureHandle?.remove().catch(() => {}); captureHandle = await Capture.addListener("capture", (d) => cb(d.kind)); return Capture.start(); },
       stop: async () => { await captureHandle?.remove().catch(() => {}); captureHandle = null; await Capture.stop().catch(() => {}); },

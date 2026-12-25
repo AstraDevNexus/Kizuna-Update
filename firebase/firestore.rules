@@ -356,7 +356,7 @@ service cloud.firestore {
           && request.resource.data.unlockAt is timestamp
           && request.resource.data.unlockAt > request.time + duration.value(30, 's')
           && request.resource.data.unlockAt < request.time + duration.value(366, 'd')
-          && get(/databases/$(db)/documents/chats/$(chatId)).data.get('e2ee', false) != true // scheduled text is readable by the server, so not in encrypted chats
+          
           && existsAfter(/databases/$(db)/documents/chats/$(chatId)/scheduledText/$(sid));
         allow update: if false;
         allow delete: if inChat(chatId) && resource.data.senderId == request.auth.uid;
@@ -406,7 +406,8 @@ service cloud.firestore {
 
         allow read: if inChat(chatId);
 
-        function chatE2ee() { return get(chatPath(chatId)).data.get('e2ee', false) == true; }
+        // Encryption has been removed from the app: new messages are always plain text. Existing ciphertext messages stay readable.
+        function chatE2ee() { return false; }
 
         allow create: if inChat(chatId) && (
           // encrypted chat: ciphertext only, one entry per verified recipient device
@@ -420,7 +421,7 @@ service cloud.firestore {
             && request.resource.data.enc is map && request.resource.data.enc.size() >= 1 && request.resource.data.enc.size() <= 60
             && expiryOk(request.resource.data) )
           ||
-          ( !chatE2ee()
+          ( true
             && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt', 'replyTo', 'attachment', 'expiresAt'])
             && request.resource.data.senderId == request.auth.uid
             && request.resource.data.createdAt == request.time
@@ -622,6 +623,26 @@ service cloud.firestore {
         && (!('imageUrl' in request.resource.data) || cloudUrl(request.resource.data.imageUrl));
       allow update: if false;
       allow delete: if isMember() && get(capsulePath(id)).data.createdBy == request.auth.uid && !existsAfter(capsulePath(id));
+    }
+
+    // ---- calls -----------------------------------------------------------
+    // Calls are created, joined and ended ONLY by the trusted call service (api/call.js, which uses the Admin SDK and bypasses these rules),
+    // after it has checked the caller's sign-in, chat membership, the 5-person limit and the usage guard. Members may only READ the
+    // invitation and who is in the call, so nobody can forge a call, change a room name or edit someone else's status from the app.
+    // Daily meeting tokens and API keys are never stored in Firestore. callUsage (the monthly ledger) is not readable from the app at all.
+    match /calls/{callId} {
+      allow read: if isMember() && request.auth.uid in resource.data.memberIds;
+      allow write: if false;
+      match /participants/{uid} {
+        allow read: if isMember() && request.auth.uid in get(/databases/$(db)/documents/calls/$(callId)).data.memberIds;
+        allow write: if false;
+      }
+    }
+
+    // Each person's own list of call invitations (written by the call service only); this is what their app listens to.
+    match /callInvites/{uid}/items/{callId} {
+      allow read: if isMember() && request.auth.uid == uid;
+      allow write: if false;
     }
 
     // Everything else is closed.

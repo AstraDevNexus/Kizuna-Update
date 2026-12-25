@@ -30,24 +30,19 @@ export const TERMS: LegalSection[] = [
     "Notification previews are generic by default. You can change this in Settings → Notifications.",
     "We do not sell your data or show advertising.",
   ] },
-  { title: "6. Encrypted chats (early preview)", body: [
-    "Kizuna includes an early preview of encrypted chats. In a chat where it is switched on, message text and attachments are encrypted on your devices and your private keys stay on your devices.",
-    "This feature has not been independently reviewed. Do not rely on it for highly sensitive information. Details such as who talks to whom, when, and the size of messages are still visible to the service.",
-    "If you lose all your devices and have no key backup, old encrypted messages cannot be recovered by anyone.",
-  ] },
-  { title: "7. Keeping and deleting data", body: [
+  { title: "6. Keeping and deleting data", body: [
     "To close your account or ask for your data to be removed, contact the owner. Messages also follow any disappearing-message timer set on the chat.",
     "Copies may remain in backups of the underlying services for a limited time.",
   ] },
-  { title: "8. Updates and availability", body: [
+  { title: "7. Updates and availability", body: [
     "Kizuna is provided for a private group and may change, be interrupted or stop at any time. App updates are only installed when you choose to install them.",
     "Push notifications depend on your phone and network. Android and other systems may delay or block them, so do not rely on Kizuna for emergencies.",
   ] },
-  { title: "9. No warranty", body: [
+  { title: "8. No warranty", body: [
     "Kizuna is provided “as is”, without promises that it will be error-free, always available or completely secure. To the extent the law allows, the owner is not liable for losses that arise from using it.",
     "Nothing here limits rights you have under the law that cannot be limited by agreement.",
   ] },
-  { title: "10. Changes to these terms", body: [
+  { title: "9. Changes to these terms", body: [
     "These terms may be updated. If they change in an important way you may be asked to accept them again. Continuing to use Kizuna after a change means you accept the new version.",
     "Questions about these terms or your data: ask the owner who invited you.",
   ] },

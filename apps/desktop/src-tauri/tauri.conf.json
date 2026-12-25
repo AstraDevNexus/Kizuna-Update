@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Kizuna",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "identifier": "app.kizuna.desktop",
   "build": {
     "beforeDevCommand": {
@@ -31,7 +31,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://res.cloudinary.com; media-src 'self' blob: https://res.cloudinary.com; connect-src 'self' ipc: http://ipc.localhost https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://api.cloudinary.com https://res.cloudinary.com https://api.github.com https://*.githubusercontent.com https://github.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+      "csp": "default-src 'self'; script-src 'self' https://*.daily.co; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://res.cloudinary.com; media-src 'self' blob: https://res.cloudinary.com; connect-src 'self' ipc: http://ipc.localhost https://*.daily.co wss://*.daily.co https://*.wss.daily.co wss://*.wss.daily.co https://*.vercel.app https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://api.cloudinary.com https://res.cloudinary.com https://api.github.com https://raw.githubusercontent.com https://*.githubusercontent.com https://github.com; worker-src 'self' blob:; frame-src https://*.daily.co; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
       "devCsp": null
     }
   },

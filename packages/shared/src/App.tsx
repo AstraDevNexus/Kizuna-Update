@@ -1,3 +1,6 @@
+import { CallProvider } from "./contexts/CallContext";
+import { CallScreen } from "./components/call/CallScreen";
+import { CallEnded, IncomingCall } from "./components/call/IncomingCall";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { ChatView } from "./components/ChatView";
@@ -73,7 +76,7 @@ function LiveApp() {
     members: members.map<Member>((m) => ({ id: m.uid, name: m.username, status: "offline", role: m.role, avatar: m.avatar })),
   }), [user, members, profile?.role]);
   if (!live.members.length) return <Splash />;
-  return <AppProvider live={live}><CalendarProvider><SharedProvider><ReminderBanner /><ConnectionBanner /><BrowserRouter><AppRoutes /></BrowserRouter></SharedProvider></CalendarProvider></AppProvider>;
+  return <AppProvider live={live}><CallProvider><CalendarProvider><SharedProvider><ReminderBanner /><ConnectionBanner /><BrowserRouter><AppRoutes /></BrowserRouter></SharedProvider></CalendarProvider><IncomingCall /><CallEnded /><CallScreen /></CallProvider></AppProvider>;
 }
 
 function Gate() {
