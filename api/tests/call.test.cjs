@@ -131,7 +131,7 @@ test("warning state appears before the limit", async () => {
 });
 test("if Daily can't issue a token the room is deleted and no call document is left behind", async () => {
   seed(); failToken = true; const r = await api("amy", { action: "start", chatId: "d1", callType: "voice" });
-  assert.equal(r.c, 500); assert.ok(dailyCalls.some((c) => c.method === "DELETE")); assert.equal([...store.keys()].some((k) => k.startsWith("calls/")), false);
+  assert.equal(r.c, 502); assert.ok(dailyCalls.some((c) => c.method === "DELETE")); assert.equal([...store.keys()].some((k) => k.startsWith("calls/")), false);
 });
 test("the Daily key is only ever sent to Daily, and the server refuses to run without it", async () => {
   seed(); await api("amy", { action: "start", chatId: "d1", callType: "voice" }); assert.ok(dailyCalls.every((c) => c.auth === "Bearer test-key-not-real"));

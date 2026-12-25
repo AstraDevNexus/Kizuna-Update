@@ -25,8 +25,9 @@ const DAILY = "https://api.daily.co/v1";
 function app() {
   if (admin.apps.length) return admin.app();
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
-  if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT is not set");
-  return admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) });
+  if (!raw) throw new Fail(503, "Server setup: FIREBASE_SERVICE_ACCOUNT is missing in Vercel (add it, then redeploy).");
+  try { return admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) }); }
+  catch { throw new Fail(503, "Server setup: FIREBASE_SERVICE_ACCOUNT in Vercel isn’t valid (paste the whole key file, then redeploy)."); }
 }
 const cors = (req, res) => {
   const origin = req.headers.origin || "*";
@@ -45,7 +46,11 @@ async function daily(path, method, body) {
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10_000);
   try {
     const r = await fetch(`${DAILY}${path}`, { method, headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal });
-    if (!r.ok) { if (method === "DELETE" && r.status === 404) return {}; throw new Error(`daily ${method} ${path} -> ${r.status}`); }
+    if (!r.ok) {
+      if (method === "DELETE" && r.status === 404) return {};
+      if (r.status === 401 || r.status === 403) throw new Fail(502, "Server setup: Daily rejected DAILY_API_KEY (check the key in Vercel, then redeploy).");
+      throw new Fail(502, `Daily couldn’t set up the call (HTTP ${r.status}).`);
+    }
     return await r.json().catch(() => ({}));
   } finally { clearTimeout(t); }
 }
