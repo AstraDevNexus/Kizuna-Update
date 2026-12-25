@@ -1,8 +1,8 @@
 {
-  "version": "1.0.5",
-  "name": "Kizuna 1.0.5",
-  "notes": "Redesign, text-only font size, new startup screen, screenshot alerts",
-  "page": "https://github.com/AstraDevNexus/Kizuna-Update/releases/tag/v1.0.5",
-  "android": "https://github.com/AstraDevNexus/Kizuna-Update/releases/download/v1.0.5/Kizuna-1.0.5.apk",
-  "desktop": "https://github.com/AstraDevNexus/Kizuna-Update/releases/download/v1.0.5/Kizuna_1.0.5_x64-setup.exe"
+  "version": "1.0.6",
+  "name": "Kizuna 1.0.6",
+  "notes": "Voice and video calls, encryption removed, redesign fixes",
+  "page": "https://github.com/AstraDevNexus/Kizuna-Update/releases/tag/v1.0.6",
+  "android": "https://github.com/AstraDevNexus/Kizuna-Update/releases/download/v1.0.6/Kizuna-1.0.6.apk",
+  "desktop": "https://github.com/AstraDevNexus/Kizuna-Update/releases/download/v1.0.6/Kizuna_1.0.6_x64-setup.exe"
 }
