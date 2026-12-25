@@ -11,11 +11,20 @@
  */
 const admin = require("firebase-admin");
 
+function serviceAccount(raw) {
+  // Accepts the key file pasted as-is, as one line, wrapped in quotes, or base64-encoded.
+  const t = String(raw).trim();
+  const attempts = [() => JSON.parse(t), () => JSON.parse(t.replace(/^['"]|['"]$/g, "")), () => JSON.parse(Buffer.from(t, "base64").toString("utf8"))];
+  let o; for (const a of attempts) { try { o = a(); if (typeof o === "string") o = JSON.parse(o); if (o && typeof o === "object") break; } catch { o = undefined; } }
+  if (!o || typeof o !== "object") throw new Error("unreadable key");
+  if (o.private_key) o.private_key = String(o.private_key).replace(/\\n/g, "\n");
+  return o;
+}
 function app() {
   if (admin.apps.length) return admin.app();
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT is not set");
-  return admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) });
+  return admin.initializeApp({ credential: admin.credential.cert(serviceAccount(raw)) });
 }
 
 const cors = (req, res) => {

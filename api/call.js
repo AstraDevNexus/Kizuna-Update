@@ -22,11 +22,20 @@ const ROOM_MAX_MS = 2 * 3600_000;   // hard cap on call length; Daily ejects eve
 const TOKEN_TTL_S = 600;            // a meeting token must be used within 10 minutes
 const DAILY = "https://api.daily.co/v1";
 
+function serviceAccount(raw) {
+  // Accepts the key file pasted as-is, as one line, wrapped in quotes, or base64-encoded.
+  const t = String(raw).trim();
+  const attempts = [() => JSON.parse(t), () => JSON.parse(t.replace(/^['"]|['"]$/g, "")), () => JSON.parse(Buffer.from(t, "base64").toString("utf8"))];
+  let o; for (const a of attempts) { try { o = a(); if (typeof o === "string") o = JSON.parse(o); if (o && typeof o === "object") break; } catch { o = undefined; } }
+  if (!o || typeof o !== "object") throw new Error("unreadable key");
+  if (o.private_key) o.private_key = String(o.private_key).replace(/\\n/g, "\n");
+  return o;
+}
 function app() {
   if (admin.apps.length) return admin.app();
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (!raw) throw new Fail(503, "Server setup: FIREBASE_SERVICE_ACCOUNT is missing in Vercel (add it, then redeploy).");
-  try { return admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) }); }
+  try { return admin.initializeApp({ credential: admin.credential.cert(serviceAccount(raw)) }); }
   catch { throw new Fail(503, "Server setup: FIREBASE_SERVICE_ACCOUNT in Vercel isn’t valid (paste the whole key file, then redeploy)."); }
 }
 const cors = (req, res) => {

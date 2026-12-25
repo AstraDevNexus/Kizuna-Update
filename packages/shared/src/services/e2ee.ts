@@ -131,7 +131,7 @@ export function decryptMessage(chatId: string, msgId: string, senderId: string, 
       const p = openJson<Payload>(await c.device.decryptFrom(senderId, senderDeviceId, wire));
       if (p.v !== 1 || p.c !== chatId || p.id !== msgId || p.s !== senderId || !["msg", "edit", "react"].includes(p.t)) return { ok: false as const, reason: "This message didn’t match where it was delivered, so it was discarded." };
       await c.store.set(key, JSON.stringify(p)); return { ok: true as const, p };
-    } catch (e) { return { ok: false as const, reason: e instanceof E2EEError && e.code === "untrusted" ? "Sent from a device you haven’t verified." : "Couldn’t be decrypted on this device." }; }
+    } catch (e) { return { ok: false as const, reason: "Old encrypted message — encryption was removed, so it can’t be opened. You can delete it." }; }
   })();
   inflight.set(flight, run); void run.finally(() => setTimeout(() => inflight.delete(flight), 0));
   return run;
