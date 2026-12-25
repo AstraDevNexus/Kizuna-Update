@@ -58,7 +58,16 @@ export async function joinRoom(o: { url: string; token: string; video: boolean; 
     .on("available-devices-updated", () => void refreshDevices());
   emit();
   try { await co.join({ url: o.url, token: o.token }); }
-  catch (e) { const msg = String((e as Error)?.message ?? e); try { await co.destroy(); } catch { /* already gone */ } co = null; throw new Error(/expired|invalid.*token|token/i.test(msg) ? "This call invitation expired." : /full|max/i.test(msg) ? "This call is full." : /not.?found|ended|exp/i.test(msg) ? "This call has ended." : "Couldn’t connect to the call."); }
+  catch (e) {
+    // Daily's errors carry their text in errorMsg (not message). Keep the reason so a failure can be diagnosed; it never contains the token.
+    const x = e as { message?: string; errorMsg?: string; error?: { type?: string; msg?: string } };
+    const msg = String(x?.errorMsg ?? x?.error?.msg ?? x?.message ?? e ?? "");
+    const type = x?.error?.type ?? "";
+    console.error("[call] join failed:", type, msg);
+    try { await co.destroy(); } catch { /* already gone */ } co = null;
+    const reason = (msg || type).replace(/\s+/g, " ").slice(0, 140);
+    throw new Error(/expired|invalid.*token/i.test(msg) ? "This call invitation expired." : /full|max.?participants/i.test(msg) ? "This call is full." : /does not exist|not.?found|has ended/i.test(msg) ? "This call has ended." : `Couldn’t connect to the call${reason ? ` (${reason})` : ""}.`);
+  }
   return {
     state: () => ({ ...st, peers: [...st.peers] }),
     setMic: (on) => { co?.setLocalAudio(on); },
