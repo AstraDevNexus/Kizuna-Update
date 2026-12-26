@@ -29,6 +29,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [clock, setClock] = useState(Date.now());
   const session = useRef<Session | null>(null); const activeRef = useRef<ActiveCall | null>(null); const busyRef = useRef(false);
   const declined = useRef(new Set<string>());
+  const accepting = useRef<string | null>(null); // the invitation this person has just tapped Accept on
   activeRef.current = active;
   const enabled = isLive && callsConfigured;
 
@@ -83,21 +84,21 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
   const accept = useCallback(async () => {
     const inv = incoming; if (!inv || busyRef.current || activeRef.current) return;
-    busyRef.current = true; setBusy(true); declined.current.add(inv.callId);
+    accepting.current = inv.callId; busyRef.current = true; setBusy(true); declined.current.add(inv.callId);
     try {
       const problem = await checkMedia(inv.callType === "video");
       if (problem) { toast(problem.message, "error"); await callApi("decline", { callId: inv.callId }).catch(() => {}); return; }
       const j = await callApi<CallJoin>("join", { callId: inv.callId });
       await connect(j, { chatId: inv.chatId, title: titleFor(inv.chatId, inv.createdByName), caller: false, ringUntil: 0 });
     } catch (e) { toast(e instanceof Error ? e.message : "Couldn’t join the call.", "error"); }
-    finally { busyRef.current = false; setBusy(false); }
+    finally { accepting.current = null; busyRef.current = false; setBusy(false); }
   }, [incoming, connect, titleFor]);
 
   const decline = useCallback(async () => { const inv = incoming; if (!inv) return; declined.current.add(inv.callId); setClock(Date.now()); await callApi("decline", { callId: inv.callId }).catch(() => {}); }, [incoming]);
   const hangUp = useCallback(async () => { await finish(null, true); }, [finish]);
 
   // Already in a call (or setting one up)? Tell the other side we're busy instead of ringing twice.
-  useEffect(() => { if (incoming && (active || busy)) { declined.current.add(incoming.callId); void callApi("decline", { callId: incoming.callId, reason: "busy" }).catch(() => {}); setClock(Date.now()); } }, [incoming, active, busy]);
+  useEffect(() => { if (incoming && incoming.callId !== accepting.current && !declined.current.has(incoming.callId) && (active || busy)) { declined.current.add(incoming.callId); void callApi("decline", { callId: incoming.callId, reason: "busy" }).catch(() => {}); setClock(Date.now()); } }, [incoming, active, busy]);
 
   // Ring: a repeating tone and a short vibration, plus a system notice if the app isn't on screen.
   useEffect(() => {
