@@ -1,8 +1,8 @@
 {
-  "version": "1.0.6",
-  "name": "Kizuna 1.0.6",
-  "notes": "Voice and video calls, encryption removed, redesign fixes",
-  "page": "https://github.com/AstraDevNexus/Kizuna-Update/releases/tag/v1.0.6",
-  "android": "https://github.com/AstraDevNexus/Kizuna-Update/releases/download/v1.0.6/Kizuna-1.0.6.apk",
-  "desktop": "https://github.com/AstraDevNexus/Kizuna-Update/releases/download/v1.0.6/Kizuna_1.0.6_x64-setup.exe"
+  "version": "1.0.7",
+  "name": "Kizuna 1.0.7",
+  "notes": "Voice and video calls (up to 5 people), screenshot and screen-recording alerts, black and silver redesign, invitation-only sign-up, group create and delete.",
+  "page": "https://github.com/AstraDevNexus/Kizuna-Update/releases/tag/v1.0.7",
+  "android": "https://github.com/AstraDevNexus/Kizuna-Update/releases/download/v1.0.7/Kizuna-1.0.7.apk",
+  "desktop": "https://github.com/AstraDevNexus/Kizuna-Update/releases/download/v1.0.7/Kizuna_1.0.7_x64-setup.exe"
 }
