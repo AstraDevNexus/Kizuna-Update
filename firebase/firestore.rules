@@ -629,7 +629,7 @@ service cloud.firestore {
     // Calls are created, joined and ended ONLY by the trusted call service (api/call.js, which uses the Admin SDK and bypasses these rules),
     // after it has checked the caller's sign-in, chat membership, the 5-person limit and the usage guard. Members may only READ the
     // invitation and who is in the call, so nobody can forge a call, change a room name or edit someone else's status from the app.
-    // Daily meeting tokens and API keys are never stored in Firestore. callUsage (the monthly ledger) is not readable from the app at all.
+    // LiveKit access tokens and API keys are never stored in Firestore. callUsage (the monthly ledger) is not readable from the app at all.
     match /calls/{callId} {
       allow read: if isMember() && request.auth.uid in resource.data.memberIds;
       allow write: if false;

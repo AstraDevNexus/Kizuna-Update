@@ -14,12 +14,12 @@ export function CallUsageCard() {
       {!u && !err && <p className="text-sm text-ink-mute">Loading…</p>}
       {u && (
         <div className="space-y-3 text-sm">
-          <p className="text-ink-soft">Estimated for {u.month}: <b className="text-ink">{u.total}</b> participant-minutes of a safety limit of {u.limit} (Daily’s free allowance is {u.freeAllowance.toLocaleString()}).</p>
+          <p className="text-ink-soft">Estimated for {u.month}: <b className="text-ink">{u.total}</b> participant-minutes of a safety limit of {u.limit} (LiveKit’s free plan is expected to include about {u.freeAllowance.toLocaleString()}; check your LiveKit dashboard).</p>
           <div className="h-2 overflow-hidden rounded-full bg-night-700" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Share of the safety limit used"><div className={`h-full ${u.state === "ok" ? "bg-lav-300" : u.state === "warning" ? "bg-warn" : "bg-busy"}`} style={{ width: `${pct}%` }} /></div>
           <p className="text-ink-mute">Voice calls {u.audioMinutes} min · video calls {u.videoMinutes} min · {u.calls} calls started. Last month: {u.previous.total} min.</p>
           {u.state === "warning" && <p className="text-warn" role="status">Usage has passed {Math.round((u.warnAt / u.limit) * 100)}% of the safety limit.</p>}
           {u.state === "paused" && <p className="text-busy" role="alert">New calls are paused for the rest of this month.</p>}
-          <p className="text-xs text-ink-mute">This is an estimate kept by Kizuna’s own server, not Daily’s bill, and it is not a hard billing cap. Check your Daily dashboard for the real figure.</p>
+          <p className="text-xs text-ink-mute">This is an estimate kept by Kizuna’s own server, not LiveKit’s own meter. Check your LiveKit dashboard for the real figure.</p>
         </div>
       )}
     </section>

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { callApi, callsConfigured, CallError, watchCall, watchInvites, type CallJoin, type CallScope, type CallType, type Invite } from "../services/calls";
-import { checkMedia, joinRoom, type Session, type SessionState } from "../services/dailyCall";
+import { checkMedia, joinRoom, type Session, type SessionState } from "../services/liveCall";
 import { getPlatform } from "../services/platform";
 import { playTone } from "../services/sounds";
 import { useApp } from "./AppContext";
@@ -61,7 +61,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
     activeRef.current = a; setActive(a); setSpeakerOn(j.callType === "video");
     void getPlatform().callAudio?.begin(j.callType === "video");
     try {
-      session.current = await joinRoom({ url: j.roomUrl, token: j.token, video: j.callType === "video", onChange: (s) => {
+      session.current = await joinRoom({ url: j.serverUrl, token: j.token, expiresAt: j.roomExpMs, video: j.callType === "video", onChange: (s) => {
         setMedia(s);
         if ((s.phase === "error" || s.phase === "left") && activeRef.current?.callId === j.callId) void finish(s.error ?? "The call ended.", true);
       } });

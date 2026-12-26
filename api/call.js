@@ -3,24 +3,25 @@
  * Kizuna calling service (Vercel serverless, same project as api/push.js).
  *
  * Environment (Vercel → Settings → Environment Variables). None of these may ever be put in the app, in Firestore or in Git:
- *   DAILY_API_KEY                 Daily REST API key (Daily dashboard → Developers). SERVER ONLY.
+ *   LIVEKIT_URL                   your LiveKit Cloud project URL, e.g. wss://your-project.livekit.cloud (public; the app is handed it with each call).
+ *   LIVEKIT_API_KEY               LiveKit API key. SERVER ONLY.
+ *   LIVEKIT_API_SECRET            LiveKit API secret. SERVER ONLY.
  *   FIREBASE_SERVICE_ACCOUNT      same service-account JSON api/push.js uses.
- *   CALL_MONTHLY_LIMIT_MINUTES    optional. New calls stop at this many estimated participant-minutes per month (default 6000, i.e. 60% of Daily's 10,000 free minutes).
+ *   CALL_MONTHLY_LIMIT_MINUTES    optional. New calls stop at this many estimated participant-minutes per month (default 3000).
  *   CALL_WARN_FRACTION            optional. Warn the owner once usage passes this share of the limit (default 0.8).
  *   ALLOWED_ORIGINS               optional, as for push.
  *
  * Every request carries the caller's Firebase ID token. Membership, the 5-person limit, the ringing window and the usage guard
  * are all decided HERE; the app is never trusted. Clients cannot write to `calls` at all (see firestore.rules); this service does.
- * Daily meeting tokens are issued per person, expire in minutes, and are never stored.
+ * LiveKit access tokens are issued per person, expire in minutes, and are never stored.
  */
 const crypto = require("crypto");
 const admin = require("firebase-admin");
 
 const LIMIT = 5;                    // total participants including the caller
 const RING_MS = 45_000;             // how long an invitation rings before it counts as missed
-const ROOM_MAX_MS = 2 * 3600_000;   // hard cap on call length; Daily ejects everyone at this time
-const TOKEN_TTL_S = 600;            // a meeting token must be used within 10 minutes
-const DAILY = "https://api.daily.co/v1";
+const ROOM_MAX_MS = 2 * 3600_000;   // hard cap on call length; the room is deleted (everyone disconnected) when it is reached
+const TOKEN_TTL_S = 600;            // an access token must be used within 10 minutes
 
 function serviceAccount(raw) {
   // Accepts the key file pasted as-is, as one line, wrapped in quotes, or base64-encoded.
@@ -49,31 +50,46 @@ const cors = (req, res) => {
 
 class Fail extends Error { constructor(status, message, extra) { super(message); this.status = status; this.extra = extra; } }
 
-async function daily(path, method, body) {
-  const key = process.env.DAILY_API_KEY;
-  if (!key) throw new Fail(503, "Calling isn’t set up on the server yet.");
+const b64u = (x) => Buffer.from(typeof x === "string" ? x : JSON.stringify(x)).toString("base64url");
+function livekitConfig() {
+  const url = String(process.env.LIVEKIT_URL || "").trim(); const key = process.env.LIVEKIT_API_KEY; const secret = process.env.LIVEKIT_API_SECRET;
+  if (!url || !key || !secret) throw new Fail(503, "Calling isn’t set up on the server yet.");
+  if (!/^wss?:\/\/[^\s/]+/i.test(url)) throw new Fail(503, "Server setup: LIVEKIT_URL must look like wss://your-project.livekit.cloud (then redeploy).");
+  return { url: url.replace(/\/+$/, ""), http: url.replace(/^ws/i, "http").replace(/\/+$/, ""), key, secret };
+}
+/** A LiveKit access token is an HS256 JWT signed with the API secret. */
+function jwt(cfg, claims, ttlS) {
+  const nowS = Math.floor(Date.now() / 1000);
+  const head = b64u({ alg: "HS256", typ: "JWT" });
+  const body = b64u({ iss: cfg.key, nbf: nowS - 5, exp: nowS + ttlS, jti: crypto.randomBytes(8).toString("hex"), ...claims });
+  return `${head}.${body}.${crypto.createHmac("sha256", cfg.secret).update(`${head}.${body}`).digest("base64url")}`;
+}
+/** LiveKit's room-service API (Twirp over HTTPS, JSON). Needs a roomCreate grant. */
+async function lk(method, body) {
+  const cfg = livekitConfig();
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10_000);
   try {
-    const r = await fetch(`${DAILY}${path}`, { method, headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: ctl.signal });
+    const r = await fetch(`${cfg.http}/twirp/livekit.RoomService/${method}`, { method: "POST", headers: { Authorization: `Bearer ${jwt(cfg, { video: { roomCreate: true } }, 60)}`, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
     if (!r.ok) {
-      if (method === "DELETE" && r.status === 404) return {};
-      if (r.status === 401 || r.status === 403) throw new Fail(502, "Server setup: Daily rejected DAILY_API_KEY (check the key in Vercel, then redeploy).");
-      throw new Fail(502, `Daily couldn’t set up the call (HTTP ${r.status}).`);
+      if (method === "DeleteRoom" && r.status === 404) return {};
+      if (r.status === 401 || r.status === 403) throw new Fail(502, "Server setup: LiveKit rejected LIVEKIT_API_KEY / LIVEKIT_API_SECRET (check them and LIVEKIT_URL in Vercel, then redeploy).");
+      throw new Fail(502, `LiveKit couldn’t set up the call (HTTP ${r.status}).`);
     }
     return await r.json().catch(() => ({}));
-  } finally { clearTimeout(t); }
+  } catch (e) { if (e instanceof Fail) throw e; throw new Fail(502, "LiveKit couldn’t be reached to set up the call."); }
+  finally { clearTimeout(t); }
 }
 const monthKey = (ms) => new Date(ms).toISOString().slice(0, 7);
-const limitMinutes = () => Math.max(1, Number(process.env.CALL_MONTHLY_LIMIT_MINUTES) || 6000);
+const limitMinutes = () => Math.max(1, Number(process.env.CALL_MONTHLY_LIMIT_MINUTES) || 3000);
+const freeAllowance = () => Math.max(1, Number(process.env.CALL_FREE_ALLOWANCE_MINUTES) || 5000);
 const warnFraction = () => { const f = Number(process.env.CALL_WARN_FRACTION); return f > 0 && f < 1 ? f : 0.8; };
 
 async function ledger(db, ms) { const s = await db.doc(`callUsage/${monthKey(ms)}`).get(); const d = s.exists ? s.data() : {}; return { audioMinutes: d.audioMinutes || 0, videoMinutes: d.videoMinutes || 0, calls: d.calls || 0, total: (d.audioMinutes || 0) + (d.videoMinutes || 0) }; }
 
 async function meetingToken(call, uid, name, video) {
-  const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL_S;
-  const r = await daily("/meeting-tokens", "POST", { properties: { room_name: call.dailyRoomName, user_id: uid, user_name: name, exp, is_owner: false, enable_screenshare: false, start_video_off: !video, start_audio_off: false } });
-  if (!r.token) throw new Error("no token");
-  return r.token;
+  const cfg = livekitConfig();
+  // Voice calls may only publish the microphone; video calls microphone + camera. Screen sharing is never allowed. No data channel.
+  return jwt(cfg, { sub: uid, name, video: { room: call.roomName, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false, canUpdateOwnMetadata: false, canPublishSources: video ? ["microphone", "camera"] : ["microphone"] } }, TOKEN_TTL_S);
 }
 
 /** Adds one person's time to the monthly ledger exactly once, however many times leave/end/sweep fire. */
@@ -97,7 +113,7 @@ async function closeCall(db, callRef, call, status, reason, at) {
   for (const d of parts.docs) if (d.data().status === "joined") await finalizeParticipant(db, callRef, call, d.id, at);
   await callRef.update({ status, endReason: reason, endedAt: at, open: false, openUntil: admin.firestore.FieldValue.delete() });
   for (const u of call.memberIds) if (u !== call.createdBy) await db.doc(`callInvites/${u}/items/${callRef.id}`).set({ open: false, status }, { merge: true }).catch(() => {});
-  try { await daily(`/rooms/${call.dailyRoomName}`, "DELETE"); } catch (e) { console.error("room cleanup failed", String(e.message || e).slice(0, 120)); }
+  try { await lk("DeleteRoom", { room: call.roomName }); } catch (e) { console.error("room cleanup failed", String(e.message || e).slice(0, 120)); }
 }
 
 /** Closes calls whose room has expired (their people never told us they left). Runs opportunistically on every request. */
@@ -150,7 +166,7 @@ const actions = {
     for (const d of open.docs) {
       const o = d.data();
       if (o.openUntil < now || (o.status === "ringing" && o.ringUntil < now && o.createdBy !== me)) continue;
-      if (o.createdBy === me && o.status === "ringing") { const token = await meetingToken(o, me, name, o.callType === "video"); return view(d.id, o, { roomUrl: o.roomUrl, token, existing: true }); }
+      if (o.createdBy === me && o.status === "ringing") { const token = await meetingToken(o, me, name, o.callType === "video"); return view(d.id, o, { serverUrl: livekitConfig().url, token, existing: true, roomExpMs: o.roomExpMs }); }
       throw new Fail(409, "A call is already in progress in this chat.", { callId: d.id });
     }
     const mine = await db.collection("calls").where("createdBy", "==", me).where("open", "==", true).get();
@@ -162,8 +178,9 @@ const actions = {
     const ref = db.collection("calls").doc(); const callId = ref.id;
     const roomName = `k${crypto.randomBytes(9).toString("hex")}`;
     const roomExpMs = now + ROOM_MAX_MS;
-    const room = await daily("/rooms", "POST", { name: roomName, privacy: "private", properties: { max_participants: LIMIT, exp: Math.floor(roomExpMs / 1000), eject_at_room_exp: true, enable_prejoin_ui: false, enable_chat: false, enable_screenshare: false, enable_knocking: false } });
-    const call = { chatId: String(body.chatId), createdBy: me, createdByName: name, callType, callScope: scope, status: "ringing", dailyRoomName: roomName, roomUrl: room.url, participantLimit: LIMIT, memberIds: ids, createdAt: now, startedAt: null, endedAt: null, ringUntil: now + RING_MS, roomExpMs, open: true, openUntil: roomExpMs };
+    const serverUrl = livekitConfig().url;
+    await lk("CreateRoom", { name: roomName, maxParticipants: LIMIT, emptyTimeout: 60, departureTimeout: 20 });
+    const call = { chatId: String(body.chatId), createdBy: me, createdByName: name, callType, callScope: scope, status: "ringing", roomName, participantLimit: LIMIT, memberIds: ids, createdAt: now, startedAt: null, endedAt: null, ringUntil: now + RING_MS, roomExpMs, open: true, openUntil: roomExpMs };
     try {
       const token = await meetingToken(call, me, name, callType === "video");
       const batch = db.batch();
@@ -174,8 +191,8 @@ const actions = {
       batch.set(db.doc(`callUsage/${monthKey(now)}`), { calls: admin.firestore.FieldValue.increment(1), updatedAt: now }, { merge: true });
       await batch.commit();
       await notify(a, db, others, { body: callType === "video" ? "Incoming video call" : "Incoming voice call", path: `/chats/${call.chatId}`, tag: `call-${callId}`, ttl: RING_MS }).catch((e) => console.error("call push failed", String(e.message || e).slice(0, 100)));
-      return view(callId, call, { roomUrl: room.url, token, warn: led.total >= limitMinutes() * warnFraction() });
-    } catch (e) { await daily(`/rooms/${roomName}`, "DELETE").catch(() => {}); throw e; }
+      return view(callId, call, { roomExpMs, serverUrl, token, warn: led.total >= limitMinutes() * warnFraction() });
+    } catch (e) { await lk("DeleteRoom", { room: roomName }).catch(() => {}); throw e; }
   },
 
   async join({ db, me, name, body, now }) {
@@ -197,7 +214,7 @@ const actions = {
       return c;
     });
     if ((await ledger(db, now)).total >= limitMinutes()) throw new Fail(429, "Calls are paused for this month to avoid unexpected charges.", { code: "usage" });
-    try { const token = await meetingToken(out, me, name, out.callType === "video"); return view(ref.id, out, { roomUrl: out.roomUrl, token }); }
+    try { const token = await meetingToken(out, me, name, out.callType === "video"); return view(ref.id, out, { serverUrl: livekitConfig().url, token, roomExpMs: out.roomExpMs }); }
     catch (e) { await ref.collection("participants").doc(me).delete().catch(() => {}); throw e; }
   },
 
@@ -245,7 +262,7 @@ const actions = {
     if (!m.exists || m.data().role !== "owner") throw new Fail(403, "Owner only.");
     const cur = await ledger(db, now); const prev = await ledger(db, now - 31 * 86400_000);
     const lim = limitMinutes();
-    return { ok: true, month: monthKey(now), ...cur, limit: lim, freeAllowance: 10000, warnAt: Math.round(lim * warnFraction()), state: cur.total >= lim ? "paused" : cur.total >= lim * warnFraction() ? "warning" : "ok", previous: { month: monthKey(now - 31 * 86400_000), ...prev } };
+    return { ok: true, month: monthKey(now), ...cur, limit: lim, freeAllowance: freeAllowance(), warnAt: Math.round(lim * warnFraction()), state: cur.total >= lim ? "paused" : cur.total >= lim * warnFraction() ? "warning" : "ok", previous: { month: monthKey(now - 31 * 86400_000), ...prev } };
   },
 };
 

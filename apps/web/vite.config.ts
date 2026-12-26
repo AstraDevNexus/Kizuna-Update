@@ -6,10 +6,10 @@ import react from "@vitejs/plugin-react";
  * (The Windows app already ships a CSP in tauri.conf.json.) Off by default until you've confirmed a build with your own Firebase/Cloudinary.
  */
 const CSP = [
-  "default-src 'self'", "script-src 'self' https://*.daily.co", "style-src 'self' 'unsafe-inline'", "font-src 'self' data:",
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "font-src 'self' data:",
   "img-src 'self' data: blob: https://res.cloudinary.com", "media-src 'self' blob: https://res.cloudinary.com",
-  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://api.cloudinary.com https://*.vercel.app https://*.daily.co wss://*.daily.co https://*.wss.daily.co wss://*.wss.daily.co",
-  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-src https://*.daily.co", "worker-src 'self' blob:",
+  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://api.cloudinary.com https://*.vercel.app https://*.livekit.cloud wss://*.livekit.cloud",
+  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "worker-src 'self' blob:",
 ].join("; ");
 const cspPlugin = (): Plugin => ({
   name: "kizuna-csp", apply: "build",

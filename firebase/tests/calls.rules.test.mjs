@@ -14,7 +14,7 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (c) => {
     const db = c.firestore(); await setDoc(doc(db, "meta/roster"), { count: 3 });
     for (const [uid, role] of [["owner1", "owner"], ["u2", "member"], ["u3", "member"]]) await setDoc(doc(db, "members", uid), { username: uid, role, avatar, createdAt: new Date() });
-    await setDoc(doc(db, "calls/c1"), { chatId: "dm", createdBy: "owner1", callType: "voice", callScope: "direct", status: "ringing", dailyRoomName: "kabc", memberIds: ["owner1", "u2"], open: true });
+    await setDoc(doc(db, "calls/c1"), { chatId: "dm", createdBy: "owner1", callType: "voice", callScope: "direct", status: "ringing", roomName: "kabc", memberIds: ["owner1", "u2"], open: true });
     await setDoc(doc(db, "calls/c1/participants/owner1"), { uid: "owner1", status: "joined" });
     await setDoc(doc(db, "callInvites/u2/items/c1"), { callId: "c1", open: true, status: "ringing" });
     await setDoc(doc(db, "callUsage/2026-12"), { audioMinutes: 5 });
@@ -34,7 +34,7 @@ test("nobody can create, change, join or delete calls from the app, not even the
     const db = as(uid);
     await assertFails(setDoc(doc(db, "calls/new"), { chatId: "dm", createdBy: uid, memberIds: [uid], status: "ringing" }));
     await assertFails(updateDoc(doc(db, "calls/c1"), { status: "ended" }));
-    await assertFails(updateDoc(doc(db, "calls/c1"), { dailyRoomName: "other" }));
+    await assertFails(updateDoc(doc(db, "calls/c1"), { roomName: "other" }));
     await assertFails(setDoc(doc(db, `calls/c1/participants/${uid}`), { uid, status: "joined" }));
     await assertFails(updateDoc(doc(db, "calls/c1/participants/owner1"), { status: "left" }));
     await assertFails(deleteDoc(doc(db, "calls/c1")));

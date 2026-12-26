@@ -10,7 +10,7 @@ export const callsConfigured = CALL_API !== "" && CALL_API !== PUSH_API;
 export const MAX_CALL_PEOPLE = 5;
 
 export interface Invite { callId: string; chatId: string; createdBy: string; createdByName: string; callType: CallType; callScope: CallScope; status: string; ringUntil: number; open: boolean }
-export interface CallJoin { ok: true; callId: string; callType: CallType; scope: CallScope; roomUrl: string; token: string; warn?: boolean }
+export interface CallJoin { ok: true; callId: string; callType: CallType; scope: CallScope; serverUrl: string; token: string; roomExpMs?: number; warn?: boolean }
 export interface CallUsage { ok: true; month: string; audioMinutes: number; videoMinutes: number; calls: number; total: number; limit: number; freeAllowance: number; warnAt: number; state: "ok" | "warning" | "paused"; previous: { month: string; total: number } }
 
 export class CallError extends Error { constructor(message: string, public status = 0, public code?: string, public callId?: string) { super(message); } }
